@@ -15,6 +15,7 @@ import {
   GripHorizontal,
   Layers,
   Maximize2,
+  MessageSquare,
   Minimize2,
   Moon,
   Move3D,
@@ -93,6 +94,7 @@ import { Scene3D } from './components/Scene3D';
 import { Trace2DCard } from './components/Trace2DCard';
 import { Contour2DCard } from './components/Contour2DCard';
 import { VersionBadge } from './components/VersionBadge';
+import { FEEDBACK_FORM_URL } from './data/changelog';
 import { CloudSyncButton } from './components/CloudSyncButton';
 import { PlanesPanel } from './components/panels/PlanesPanel';
 import { CylindersPanel } from './components/panels/CylindersPanel';
@@ -1010,6 +1012,21 @@ export default function App() {
           </button>
 
           <CloudSyncButton isEn={isEn} />
+
+          <a
+            href={FEEDBACK_FORM_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={
+              isEn
+                ? 'Report an issue or suggest a feature (opens Google Form)'
+                : 'แจ้งปัญหาการใช้งานหรือเสนอแนะฟีเจอร์ (เปิด Google Form)'
+            }
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-amber-300 dark:border-amber-700/80 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-xs font-bold text-amber-800 dark:text-amber-200 transition shrink-0"
+          >
+            <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+            <span>{isEn ? 'Feedback' : 'แจ้งปัญหา'}</span>
+          </a>
 
           <button
             type="button"

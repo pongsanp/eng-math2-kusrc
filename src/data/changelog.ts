@@ -10,7 +10,21 @@ export interface ChangelogEntry {
 export const APP_VERSION: string =
   typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.6.0';
 
+export const FEEDBACK_FORM_URL = 'https://forms.gle/gQ9Q1VhH7vVFUwBh9';
+
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: '1.7.5',
+    date: '2026-11-30',
+    titleTh: 'เพิ่มปุ่มแจ้งปัญหา & เสนอแนะ (Google Form)',
+    titleEn: 'Added Report Issue & Feedback Link',
+    highlightsTh: [
+      'เพิ่มปุ่ม "แจ้งปัญหา" บนแถบเมนูหน้าแรก 3D Dashboard และปุ่ม "แจ้งปัญหา / เสนอแนะ" ในหน้าต่างเลขเวอร์ชัน (ใช้ได้จากทั้งหน้า 3D และหน้าสไลด์)',
+    ],
+    highlightsEn: [
+      'Added a "Feedback" link button on the 3D Dashboard top bar and inside the Version & Release Notes modal (accessible from both 3D Dashboard and Slides views).',
+    ],
+  },
   {
     version: '1.7.4',
     date: '2026-11-30',

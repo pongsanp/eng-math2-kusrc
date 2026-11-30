@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CheckCircle2, RefreshCw, Sparkles, X } from 'lucide-react';
-import { APP_VERSION, CHANGELOG_ENTRIES } from '../data/changelog';
+import { CheckCircle2, ExternalLink, MessageSquare, RefreshCw, Sparkles, X } from 'lucide-react';
+import { APP_VERSION, CHANGELOG_ENTRIES, FEEDBACK_FORM_URL } from '../data/changelog';
 import { triggerCacheBustReload, useAppUpdateCheck } from '../utils/appUpdate';
 
 interface VersionBadgeProps {
@@ -161,6 +161,24 @@ export function VersionBadge({ isEn, compact = false, tone = 'auto' }: VersionBa
                     </ul>
                   </div>
                 ))}
+              </div>
+
+              <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-amber-50/70 dark:bg-amber-950/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-slate-700 dark:text-slate-300">
+                  {isEn
+                    ? `Found a bug or idea? Mention device & v${APP_VERSION}:`
+                    : `พบปัญหาหรืออยากเสนอแนะ? (แจ้งรุ่นเครื่อง + v${APP_VERSION})`}
+                </span>
+                <a
+                  href={FEEDBACK_FORM_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold shadow-xs transition shrink-0"
+                >
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  <span>{isEn ? 'Report Issue / Feedback' : 'แจ้งปัญหา / เสนอแนะ'}</span>
+                  <ExternalLink className="w-3 h-3 opacity-85" />
+                </a>
               </div>
             </div>
           </div>,
