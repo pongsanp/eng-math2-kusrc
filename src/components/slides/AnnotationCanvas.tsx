@@ -496,11 +496,11 @@ export function AnnotationCanvas({
     const syncSize = () => {
       const parent = canvas.parentElement;
       if (!parent) return;
-      const baseDpr = Math.min(window.devicePixelRatio || 1, 2);
+      const baseDpr = Math.min(window.devicePixelRatio || 1, 3);
       const targetScale = baseDpr * Math.min(2.5, Math.max(1, zoom));
       const pw = Math.max(100, parent.clientWidth);
       const ph = Math.max(100, parent.clientHeight);
-      const clampedScale = Math.min(targetScale, 3600 / pw, 3600 / ph);
+      const clampedScale = Math.min(targetScale, 4096 / pw, 4096 / ph);
       const cw = Math.round(pw * clampedScale);
       const ch = Math.round(ph * clampedScale);
       if (canvas.width !== cw || canvas.height !== ch) {
@@ -599,10 +599,16 @@ export function AnnotationCanvas({
         return;
       }
       const first = te.touches?.[0] ?? te.changedTouches?.[0];
+      const touchRadius = first ? Math.max(first.radiusX || 0, first.radiusY || 0) : 0;
+      const looksLikeAndroidStylus = Boolean(first && first.radiusX > 0 && touchRadius <= 2.5);
       const isPenActive =
         activePointerTypeRef.current === 'pen' ||
-        performance.now() - lastPenAtRef.current < 350;
-      if (isPenActive || (first && isStylusTouch(first as Touch & { touchType?: string }))) {
+        performance.now() - lastPenAtRef.current < 4000;
+      if (
+        isPenActive ||
+        looksLikeAndroidStylus ||
+        (first && isStylusTouch(first as Touch & { touchType?: string }))
+      ) {
         e.preventDefault();
       }
     };
@@ -1064,7 +1070,7 @@ export function AnnotationCanvas({
         const nextPt = toNormFromClient(sample.clientX, sample.clientY, rect, layout);
         const prev = pts[pts.length - 1];
         const distNorm = Math.hypot(nextPt[0] - prev[0], nextPt[1] - prev[1]);
-        if (distNorm >= 0.0005) {
+        if (distNorm >= 0.00025) {
           pts.push(nextPt);
           if (stroke.pressures) {
             const distPx = Math.hypot((nextPt[0] - prev[0]) * stageW, (nextPt[1] - prev[1]) * stageBodyH);
@@ -1083,6 +1089,8 @@ export function AnnotationCanvas({
 
     if (ctx) {
       ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       if (stroke.isEraser) {
@@ -1095,21 +1103,30 @@ export function AnnotationCanvas({
         ctx.lineWidth = stroke.width * scale;
       }
       ctx.beginPath();
-      const startPt = pts[pts.length - 1];
-      ctx.moveTo(startPt[0] * w, startPt[1] * bodyH + offsetY);
+      let hasSeg = false;
 
-      let added = false;
       for (const sample of samples) {
         const nextPt = toNormFromClient(sample.clientX, sample.clientY, rect, layout);
         const prev = pts[pts.length - 1];
-        if (Math.hypot(nextPt[0] - prev[0], nextPt[1] - prev[1]) >= 0.0005) {
+        if (Math.hypot(nextPt[0] - prev[0], nextPt[1] - prev[1]) >= 0.00025) {
+          const prev2 = pts.length >= 2 ? pts[pts.length - 2] : null;
           pts.push(nextPt);
           trackSnapMove(nextPt, prev);
-          ctx.lineTo(nextPt[0] * w, nextPt[1] * bodyH + offsetY);
-          added = true;
+          const midX = ((prev[0] + nextPt[0]) / 2) * w;
+          const midY = ((prev[1] + nextPt[1]) / 2) * bodyH + offsetY;
+          if (!prev2) {
+            ctx.moveTo(prev[0] * w, prev[1] * bodyH + offsetY);
+            ctx.lineTo(midX, midY);
+          } else {
+            const startMidX = ((prev2[0] + prev[0]) / 2) * w;
+            const startMidY = ((prev2[1] + prev[1]) / 2) * bodyH + offsetY;
+            ctx.moveTo(startMidX, startMidY);
+            ctx.quadraticCurveTo(prev[0] * w, prev[1] * bodyH + offsetY, midX, midY);
+          }
+          hasSeg = true;
         }
       }
-      if (added) {
+      if (hasSeg) {
         ctx.stroke();
       }
       ctx.restore();
@@ -1117,7 +1134,7 @@ export function AnnotationCanvas({
       for (const sample of samples) {
         const nextPt = toNormFromClient(sample.clientX, sample.clientY, rect, layout);
         const prev = pts[pts.length - 1];
-        if (Math.hypot(nextPt[0] - prev[0], nextPt[1] - prev[1]) >= 0.0005) {
+        if (Math.hypot(nextPt[0] - prev[0], nextPt[1] - prev[1]) >= 0.00025) {
           pts.push(nextPt);
           trackSnapMove(nextPt, prev);
         }
@@ -1175,7 +1192,10 @@ export function AnnotationCanvas({
     activePointerIdRef.current = null;
     activePointerTypeRef.current = null;
     lastEraserPtRef.current = null;
-    canvas.style.touchAction = pencilOnly ? 'pan-y' : 'none';
+    const penStillRecent =
+      activePointerTypeRef.current === 'pen' ||
+      performance.now() - lastPenAtRef.current < 4000;
+    canvas.style.touchAction = pencilOnly && !penStillRecent ? 'pan-y' : 'none';
 
     if (toolMode === 'laser') {
       laserActiveTipRef.current = null;
@@ -1261,7 +1281,8 @@ export function AnnotationCanvas({
   };
 
   const handlePointerLeave = (e: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (activePointerIdRef.current === null && pencilOnly) {
+    const penRecentlyActive = performance.now() - lastPenAtRef.current < 4000;
+    if (activePointerIdRef.current === null && pencilOnly && !penRecentlyActive) {
       e.currentTarget.style.touchAction = 'pan-y';
     }
     if (toolMode === 'laser' && activePointerIdRef.current === null) {

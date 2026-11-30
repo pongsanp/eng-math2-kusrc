@@ -12,6 +12,22 @@ export const APP_VERSION: string =
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: '1.7.4',
+    date: '2026-11-30',
+    titleTh: 'แก้ S Pen (Android), ปุ่มแถบปากกากดง่าย & เพิ่มความคมเส้น',
+    titleEn: 'Android S Pen Fix, Sharper Ink Rendering & Easier Pen/Eraser Taps',
+    highlightsTh: [
+      'แก้ปัญหา Samsung Tab S9 FE / ปากกา Android เขียนขาดเป็นเส้นเล็กๆ ด้วยการล็อก touch-action ต่อเนื่องหลังตรวจพบ Stylus และจับรัศมีหัวปากกาบน Android',
+      'ปรับเส้นปากกาให้คมขึ้น: รองรับหน้าจอ DPR สูงสุด 3x (Canvas สูงสุด 4096 px), เพิ่มความละเอียดการวาดโค้งแบบสดขณะลาก และปรับขนาดเริ่มต้นเป็น 3 px พร้อมตัวเลือกเส้นเล็ก 1.5 px',
+      'ปรับแถบเครื่องมือลอยให้ปุ่ม ปากกา / ยางลบ กดด้วยปลาย Apple Pencil Pro ได้ง่ายขึ้น (กันตัวลากแถบแย่งการแตะ) และแจ้งเตือนกรณีเปิด Export PDF จากไอคอนหน้าจอโฮม iPadOS',
+    ],
+    highlightsEn: [
+      'Fixed Android S Pen (Samsung Tab S9 FE) interrupted short strokes by extending active stylus touch-action lock and narrow-radius Android touch detection.',
+      'Improved stroke sharpness with up to 3x DPR (4096 px max buffer), live quadratic curve smoothing while drawing, and crisp 1.5 / 3 / 5.5 px pen presets.',
+      'Enlarged Pen/Eraser touch targets for Apple Pencil Pro taps, restricted toolbar drag strictly to the grip handle, and added Home Screen Standalone PDF export notice.',
+    ],
+  },
+  {
     version: '1.7.3',
     date: '2026-11-27',
     titleTh: 'ปุ่มตรวจหาอัปเดต & รีเฟรชแอปจากไอคอน iPad ในคลิกเดียว',

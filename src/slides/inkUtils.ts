@@ -202,6 +202,13 @@ export function detectInAppBrowser(userAgent?: string, lang: SlideLang = 'th'): 
   return { isInApp: false, appName: null };
 }
 
+/** Detect iOS/iPadOS Home Screen Standalone Web Clip where window.print() is often ignored. */
+export function detectStandalonePwa(): boolean {
+  if (typeof window === 'undefined') return false;
+  const nav = window.navigator as Navigator & { standalone?: boolean };
+  return Boolean(nav.standalone) || window.matchMedia?.('(display-mode: standalone)')?.matches === true;
+}
+
 export const LASER_HOLD_MS = 900;
 export const LASER_FADE_MS = 600;
 
@@ -319,6 +326,8 @@ export function drawStrokeOnContext(
 ): void {
   if (st.points.length === 0) return;
   ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   if (st.isEraser) {

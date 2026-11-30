@@ -72,6 +72,7 @@ import {
   buildOrderedDeckEntries,
   cloneStrokesWithOffset,
   detectInAppBrowser,
+  detectStandalonePwa,
   drawStrokeOnContext,
   isStylusTouch,
   renderStrokesForExport,
@@ -457,7 +458,7 @@ function SlidesDeckInner({
   const [drawEnabled, setDrawEnabled] = useState(false);
   const [pencilOnly, setPencilOnly] = useState(true);
   const [penColor, setPenColor] = useState('#2563eb');
-  const [penWidth, setPenWidth] = useState(4);
+  const [penWidth, setPenWidth] = useState(3);
   const [eraserSize, setEraserSize] = useState(6);
   const [eraserMode, setEraserMode] = useState<EraserMode>('stroke');
   const [toolMode, setToolMode] = useState<AnnotationTool>('pen');
@@ -515,6 +516,7 @@ function SlidesDeckInner({
   const slideHeaderRef = useRef<HTMLDivElement | null>(null);
   const [slideHeaderHeight, setSlideHeaderHeight] = useState(0);
   const inAppBrowser = detectInAppBrowser(undefined, lang);
+  const isStandalonePwa = detectStandalonePwa();
 
   useEffect(() => {
     zoomRef.current = zoom;
@@ -1878,18 +1880,22 @@ function SlidesDeckInner({
           setExportBlockedMessage(
             inAppBrowser.isInApp
               ? `Opened inside ${inAppBrowser.appName ?? 'an in-app browser'}, which often blocks PDF export — tap the menu (⋮ or Share) and choose "Open in Safari" / "Open in Chrome", or copy the link below.`
-              : 'This browser blocked or ignored the Print/PDF dialog — copy the link to open directly in Safari or Chrome, or use your browser Share menu → Print / Save as PDF.',
+              : isStandalonePwa
+                ? 'iOS/iPadOS Home Screen apps often block Print/PDF dialogs — copy the link below and open it directly in Safari to export PDF (notes synced to Google remain intact).'
+                : 'This browser blocked or ignored the Print/PDF dialog — copy the link to open directly in Safari or Chrome, or use your browser Share menu → Print / Save as PDF.',
           );
         } else {
           setExportBlockedMessage(
             inAppBrowser.isInApp
               ? `ตรวจพบการเปิดผ่านเบราว์เซอร์ของ ${inAppBrowser.appName ?? 'แอปภายนอก'} ซึ่งมักปิดคำสั่ง Export PDF — กรุณากดเมนู (⋮ หรือ แชร์) แล้วเลือก "เปิดใน Safari" หรือ "เปิดใน Chrome" หรือคัดลอกลิงก์ไปเปิดในเบราว์เซอร์โดยตรง`
-              : 'เบราว์เซอร์นี้ไม่อนุญาตหรือบล็อกหน้าต่าง Export PDF — แนะนำให้คัดลอกลิงก์ไปเปิดใน Safari หรือ Chrome โดยตรง หรือลองกดเมนูแชร์ของเบราว์เซอร์ → พิมพ์/บันทึกเป็น PDF',
+              : isStandalonePwa
+                ? 'การเปิดจากไอคอนหน้าจอโฮมบน iPad/iPhone มักปิดหน้าต่าง Export PDF — แนะนำให้กดคัดลอกลิงก์ไปเปิดใน Safari เพื่อส่งออก PDF (ถ้าซิงก์ Google ไว้ ลายมือจะตามมาครบครับ)'
+                : 'เบราว์เซอร์นี้ไม่อนุญาตหรือบล็อกหน้าต่าง Export PDF — แนะนำให้คัดลอกลิงก์ไปเปิดใน Safari หรือ Chrome โดยตรง หรือลองกดเมนูแชร์ของเบราว์เซอร์ → พิมพ์/บันทึกเป็น PDF',
           );
         }
       }
     }, 1100);
-  }, [inAppBrowser.appName, inAppBrowser.isInApp, isEn]);
+  }, [inAppBrowser.appName, inAppBrowser.isInApp, isEn, isStandalonePwa]);
 
   const triggerExportPdf = async (withInk: boolean) => {
     const generated: Record<number, RenderedInkExport> = {};
@@ -2314,24 +2320,38 @@ function SlidesDeckInner({
 
               {exportMenuOpen && (
                 <div className="absolute right-0 mt-1.5 w-80 rounded-2xl border border-slate-200 bg-white shadow-xl p-2.5 z-50 text-xs sm:text-sm space-y-2">
-                  {inAppBrowser.isInApp && (
+                  {(inAppBrowser.isInApp || isStandalonePwa) && (
                     <div className="px-2.5 py-2 rounded-xl bg-rose-50 border border-rose-200 text-[11px] leading-snug text-rose-900 space-y-1.5">
                       <div className="flex items-start gap-1.5 font-bold">
                         <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-rose-600" />
                         <span>
-                          {isEn
-                            ? `Opened in ${inAppBrowser.appName ?? 'an in-app browser'} — PDF export may be blocked`
-                            : `เปิดผ่านแอป ${inAppBrowser.appName ?? 'ภายนอก'} อาจกด Export PDF ไม่ขึ้น`}
+                          {inAppBrowser.isInApp
+                            ? isEn
+                              ? `Opened in ${inAppBrowser.appName ?? 'an in-app browser'} — PDF export may be blocked`
+                              : `เปิดผ่านแอป ${inAppBrowser.appName ?? 'ภายนอก'} อาจกด Export PDF ไม่ขึ้น`
+                            : isEn
+                              ? 'Home Screen Web App may block Print/PDF dialogs'
+                              : 'เปิดผ่านไอคอนแอปหน้าจอโฮม อาจกด Export PDF ไม่ขึ้น'}
                         </span>
                       </div>
                       <div className="text-rose-800">
-                        {isEn ? (
+                        {inAppBrowser.isInApp ? (
+                          isEn ? (
+                            <>
+                              Tap the menu (⋮ / Share) and choose <b>Open in Safari / Chrome</b>
+                            </>
+                          ) : (
+                            <>
+                              กรุณากดเมนู (⋮ / แชร์) แล้วเลือก <b>เปิดใน Safari / Chrome</b>
+                            </>
+                          )
+                        ) : isEn ? (
                           <>
-                            Tap the menu (⋮ / Share) and choose <b>Open in Safari / Chrome</b>
+                            Copy the link below and open in <b>Safari / Chrome</b> to export PDF
                           </>
                         ) : (
                           <>
-                            กรุณากดเมนู (⋮ / แชร์) แล้วเลือก <b>เปิดใน Safari / Chrome</b>
+                            หากกดแล้วไม่เด้ง ให้คัดลอกลิงก์ไปเปิดใน <b>Safari / Chrome</b> แล้วค่อยกด Export PDF
                           </>
                         )}
                       </div>
@@ -3011,10 +3031,7 @@ function SlidesDeckInner({
 
               const handleToolbarPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
                 const target = e.target as HTMLElement | null;
-                if (
-                  !target?.closest('[data-toolbar-drag="true"]') &&
-                  target?.closest('button,input,label')
-                ) {
+                if (!target?.closest('[data-toolbar-drag="true"]')) {
                   return;
                 }
                 const parent = stageWrapperRef.current;
@@ -3071,12 +3088,8 @@ function SlidesDeckInner({
               const selectMainTool = (targetTool: AnnotationTool) => {
                 setColorPickerOpen(false);
                 setSizePopoverOpen(false);
-                if (toolMode === targetTool) {
-                  setQuickRowOpen((o) => !o);
-                } else {
-                  setToolMode(targetTool);
-                  setQuickRowOpen(true);
-                }
+                setToolMode(targetTool);
+                setQuickRowOpen(true);
               };
 
               const isHl = toolMode === 'highlighter';
@@ -3219,7 +3232,7 @@ function SlidesDeckInner({
 
                               {/* Direct 1-Tap Size Chips for Pen & Highlighter */}
                               <div className="flex items-center gap-1 shrink-0 text-[11px] font-bold">
-                                {(isHl ? [12, 18, 28] : [2, 4, 7]).map((w, idx) => {
+                                {(isHl ? [12, 18, 28] : [1.5, 3, 5.5]).map((w, idx) => {
                                   const label = isEn
                                     ? idx === 0
                                       ? 'S'
@@ -3487,31 +3500,24 @@ function SlidesDeckInner({
                         <button
                           type="button"
                           onClick={() => selectMainTool('pen')}
-                          title={
-                            isEn
-                              ? 'Pen (tap again to toggle options bar)'
-                              : 'ปากกา (กดซ้ำเพื่อพับ/เปิดแถบสีและตัวเลือก)'
-                          }
+                          title={isEn ? 'Pen' : 'ปากกา'}
                           aria-label={isEn ? 'Pen' : 'ปากกา'}
-                          className={`p-1.5 rounded-lg border transition shrink-0 ${
+                          className={`min-w-[36px] min-h-[36px] inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border transition shrink-0 touch-manipulation ${
                             toolMode === 'pen'
                               ? 'bg-sky-600 text-white border-sky-600 shadow-xs'
                               : 'bg-white text-slate-700 border-amber-200 hover:bg-amber-100/70'
                           }`}
                         >
                           <PenTool className="w-4 h-4" />
+                          <span className="hidden lg:inline text-[11px]">{isEn ? 'Pen' : 'ปากกา'}</span>
                         </button>
 
                         <button
                           type="button"
                           onClick={() => selectMainTool('highlighter')}
-                          title={
-                            isEn
-                              ? 'Highlighter (tap again to toggle options bar)'
-                              : 'ปากกาไฮไลต์ (กดซ้ำเพื่อพับ/เปิดแถบสีและขนาด)'
-                          }
+                          title={isEn ? 'Highlighter' : 'ปากกาไฮไลต์'}
                           aria-label={isEn ? 'Highlighter' : 'ไฮไลต์'}
-                          className={`p-1.5 rounded-lg border transition shrink-0 ${
+                          className={`min-w-[36px] min-h-[36px] inline-flex items-center justify-center p-2 rounded-lg border transition shrink-0 touch-manipulation ${
                             toolMode === 'highlighter'
                               ? 'bg-amber-500 text-white border-amber-600 shadow-xs'
                               : 'bg-white text-slate-700 border-amber-200 hover:bg-amber-100/70'
@@ -3523,31 +3529,24 @@ function SlidesDeckInner({
                         <button
                           type="button"
                           onClick={() => selectMainTool('eraser')}
-                          title={
-                            isEn
-                              ? 'Eraser (tap again to toggle options bar)'
-                              : 'ยางลบ (กดซ้ำเพื่อพับ/เปิดแถบขนาด)'
-                          }
+                          title={isEn ? 'Eraser' : 'ยางลบ'}
                           aria-label={isEn ? 'Eraser' : 'ยางลบ'}
-                          className={`p-1.5 rounded-lg border transition shrink-0 ${
+                          className={`min-w-[36px] min-h-[36px] inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border transition shrink-0 touch-manipulation ${
                             toolMode === 'eraser'
                               ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
                               : 'bg-white text-slate-700 border-amber-200 hover:bg-amber-100/70'
                           }`}
                         >
                           <Eraser className="w-4 h-4" />
+                          <span className="hidden lg:inline text-[11px]">{isEn ? 'Eraser' : 'ยางลบ'}</span>
                         </button>
 
                         <button
                           type="button"
                           onClick={() => selectMainTool('laser')}
-                          title={
-                            isEn
-                              ? 'Laser Pointer (tap again to toggle options bar)'
-                              : 'เลเซอร์ (กดซ้ำเพื่อพับ/เปิดแถบ)'
-                          }
+                          title={isEn ? 'Laser Pointer' : 'เลเซอร์'}
                           aria-label={isEn ? 'Laser' : 'เลเซอร์'}
-                          className={`p-1.5 rounded-lg border transition shrink-0 ${
+                          className={`min-w-[36px] min-h-[36px] inline-flex items-center justify-center p-2 rounded-lg border transition shrink-0 touch-manipulation ${
                             toolMode === 'laser'
                               ? 'bg-red-600 text-white border-red-600 shadow-xs'
                               : 'bg-white text-red-700 border-red-200 hover:bg-red-50'
@@ -3565,11 +3564,11 @@ function SlidesDeckInner({
                           onClick={() => selectMainTool('select')}
                           title={
                             isEn
-                              ? 'Select / Resize / Recolor / Copy (tap again to toggle bar)'
-                              : 'เลือก / ย่อขยาย / เปลี่ยนสี / คัดลอก (กดซ้ำเพื่อพับ/เปิดแถบ)'
+                              ? 'Select / Resize / Recolor / Copy'
+                              : 'เลือก / ย่อขยาย / เปลี่ยนสี / คัดลอก'
                           }
                           aria-label={isEn ? 'Select' : 'เลือก'}
-                          className={`p-1.5 rounded-lg border transition shrink-0 ${
+                          className={`min-w-[36px] min-h-[36px] inline-flex items-center justify-center p-2 rounded-lg border transition shrink-0 touch-manipulation ${
                             toolMode === 'select'
                               ? 'bg-sky-600 text-white border-sky-600 shadow-xs'
                               : 'bg-white text-sky-800 border-sky-200 hover:bg-sky-50'
@@ -3806,6 +3805,11 @@ function SlidesDeckInner({
                                   </button>
                                 ))}
                               </div>
+                              <p className="text-[11px] text-slate-500 leading-snug pt-0.5">
+                                {isEn
+                                  ? 'Apple Pencil Pro tip: web browsers cannot read barrel squeeze/double-tap — tap Pen/Eraser on the toolbar.'
+                                  : 'ทิป Apple Pencil Pro: เว็บเบราว์เซอร์ยังไม่รองรับการบีบ/เคาะข้างด้าม ให้แตะปุ่มปากกา/ยางลบบนแถบแทน'}
+                              </p>
                             </div>
                           )}
 
