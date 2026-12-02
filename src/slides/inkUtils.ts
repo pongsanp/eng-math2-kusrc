@@ -767,6 +767,35 @@ function minInteriorAngleDeg(verts: Array<[number, number]>): number {
   return minDeg;
 }
 
+function everyPolygonEdgeHasInk(
+  pxPts: Array<[number, number]>,
+  verts: Array<[number, number]>,
+  diag: number,
+): boolean {
+  const n = verts.length;
+  for (let i = 0; i < n; i++) {
+    const a = verts[i];
+    const b = verts[(i + 1) % n];
+    const edgeLen = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (edgeLen < 12) continue;
+    const midX = (a[0] + b[0]) * 0.5;
+    const midY = (a[1] + b[1]) * 0.5;
+    const maxDist = Math.min(Math.max(14, diag * 0.18), edgeLen * 0.34);
+    const maxDistSq = maxDist * maxDist;
+    let bestSq = Infinity;
+    for (let j = 0; j < pxPts.length; j++) {
+      const dx = pxPts[j][0] - midX;
+      const dy = pxPts[j][1] - midY;
+      const dSq = dx * dx + dy * dy;
+      if (dSq < bestSq) bestSq = dSq;
+    }
+    if (bestSq > maxDistSq) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function buildOrthogonalRectIfClose(
   quadVerts: Array<[number, number]>,
   pts: Array<[number, number]>,
@@ -1009,9 +1038,10 @@ export function recognizeHoldSnapShape(
 
   // 1. Closed & near-closed shape detection (Circle / Ellipse / Triangle / Rectangle)
   if (
-    diag >= 24 &&
-    pathLen >= Math.max(48, diag * 1.65) &&
-    (directSpan <= Math.max(58, diag * 0.48) || windingDeg >= 230)
+    diag >= 26 &&
+    pathLen >= Math.max(52, diag * 1.65) &&
+    ((directSpan <= Math.max(24, diag * 0.42) && directSpan <= pathLen * 0.3) ||
+      (diag >= 36 && windingDeg >= 245 && directSpan <= Math.max(28, diag * 0.65)))
   ) {
     const closedInput: Array<[number, number]> = [...pxPts, pxPts[0]];
     const samples = resampleClosedPolylinePx(closedInput, 96);
@@ -1108,9 +1138,13 @@ export function recognizeHoldSnapShape(
       diag,
     );
 
-    const isMostlyClosedLoop = directSpan <= Math.max(58, diag * 0.45);
+    const isMostlyClosedLoop =
+      diag >= 36 &&
+      pathLen >= 72 &&
+      directSpan <= Math.max(16, diag * 0.28) &&
+      directSpan <= pathLen * 0.22;
 
-    // 1a. Triangle check (only when contour truly closes or nearly closes with 3 straight edges & low fillRatio)
+    // 1a. Triangle check (only when contour truly closes with all 3 straight edges drawn & low fillRatio)
     if (
       isMostlyClosedLoop &&
       triVerts &&
@@ -1118,7 +1152,8 @@ export function recognizeHoldSnapShape(
       triErr < rmsRadErr * 0.78 &&
       fillRatio < 0.75 &&
       polyArea > diag * diag * 0.08 &&
-      minInteriorAngleDeg(triVerts) > 15
+      minInteriorAngleDeg(triVerts) > 16 &&
+      everyPolygonEdgeHasInk(pxPts, triVerts, diag)
     ) {
       const tri = [...triVerts, triVerts[0]].map(([x, y]) => toNorm(x, y));
       return { kind: 'triangle', points: tri };
@@ -1131,7 +1166,8 @@ export function recognizeHoldSnapShape(
       quadErr < 0.054 &&
       quadErr < rmsRadErr * 0.8 &&
       (fillRatio >= 0.85 || (quadErr < rmsRadErr * 0.58 && fillRatio < 0.66)) &&
-      minInteriorAngleDeg(quadVerts) > 25
+      minInteriorAngleDeg(quadVerts) > 25 &&
+      everyPolygonEdgeHasInk(pxPts, quadVerts, diag)
     ) {
       const snappedQuad = buildOrthogonalRectIfClose(quadVerts, samples, diag);
       const quad = [...snappedQuad, snappedQuad[0]].map(([x, y]) => toNorm(x, y));
@@ -1139,10 +1175,12 @@ export function recognizeHoldSnapShape(
     }
 
     // 1c. Circle check via open-arc Kasa fit (resilient to gaps & hand-drawn start/end hooks on iPad)
+    const kasaWindingDeg = kasa ? computeNetWindingDeg(pxPts, kasa.cx, kasa.cy) : 0;
     if (
       kasa &&
-      windingDeg >= 225 &&
-      kasa.rmsErr < 0.165 &&
+      kasaWindingDeg >= 235 &&
+      kasa.rmsErr < 0.145 &&
+      (directSpan <= diag * 0.55 || kasa.rmsErr < 0.095) &&
       kasa.r <= diag * 0.85 &&
       kasaAspect >= 0.76
     ) {
@@ -1156,7 +1194,12 @@ export function recognizeHoldSnapShape(
     }
 
     // 1d. Circle / Ellipse check via PCA (supports elongated, tilted, and imperfect ovals)
-    if ((rmsRadErr < 0.24 && isoperimetricQ > 0.36) || (windingDeg >= 235 && rmsRadErr < 0.26)) {
+    if (
+      directSpan <= Math.max(24, diag * 0.42) &&
+      directSpan <= pathLen * 0.3 &&
+      ((rmsRadErr < 0.24 && isoperimetricQ > 0.46) ||
+        (windingDeg >= 235 && rmsRadErr < 0.24 && isoperimetricQ > 0.36))
+    ) {
       const aspect = Math.min(aFit, bFit) / Math.max(aFit, bFit);
       const isCircle = aspect >= 0.82;
 
@@ -1197,7 +1240,7 @@ export function recognizeHoldSnapShape(
         tipIdx = i;
       }
     }
-    if (tipIdx > 0 && maxDist >= 42) {
+    if (tipIdx > 0 && maxDist >= 48) {
       let hookLen = 0;
       for (let i = tipIdx + 1; i < pxPts.length; i++) {
         hookLen += Math.hypot(pxPts[i][0] - pxPts[i - 1][0], pxPts[i][1] - pxPts[i - 1][1]);
@@ -1212,10 +1255,10 @@ export function recognizeHoldSnapShape(
 
       if (
         hookLen >= 16 &&
-        hookLen <= maxDist * 0.65 &&
+        hookLen <= maxDist * 0.45 &&
         tipToEnd >= 12 &&
-        tipToEnd <= Math.max(48, maxDist * 0.38) &&
-        backDot < -0.25
+        tipToEnd <= Math.min(48, maxDist * 0.42) &&
+        backDot < -0.42
       ) {
         const headLen = Math.max(16, Math.min(34, maxDist * 0.22));
         const wingSpread = headLen * 0.56;
@@ -1243,8 +1286,24 @@ export function recognizeHoldSnapShape(
     }
   }
 
-  // 3. Fallback: crisp Straight Line
+  // 3. Fallback: crisp Straight Line (only when stroke reasonably traces the chord in smart mode)
   if (directSpan < 24) return null;
+  let maxPerpSq = 0;
+  for (let i = 0; i < pxPts.length; i++) {
+    const dSq = distPtToSegSq(
+      pxPts[i][0],
+      pxPts[i][1],
+      startPx[0],
+      startPx[1],
+      endPx[0],
+      endPx[1],
+    );
+    if (dSq > maxPerpSq) maxPerpSq = dSq;
+  }
+  const maxAllowedPerp = Math.max(16, directSpan * 0.15);
+  if (pathLen > directSpan * 1.25 || maxPerpSq > maxAllowedPerp * maxAllowedPerp) {
+    return null;
+  }
   return { kind: 'line', points: [points[0], points[points.length - 1]] };
 }
 

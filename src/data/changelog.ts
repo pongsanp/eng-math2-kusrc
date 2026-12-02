@@ -14,6 +14,20 @@ export const FEEDBACK_FORM_URL = 'https://forms.gle/gQ9Q1VhH7vVFUwBh9';
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: '1.7.6',
+    date: '2026-12-02',
+    titleTh: 'แก้ปัญหาเขียนตัว v แล้วกลายรูปเป็นสามเหลี่ยม (Smart Shape Snap)',
+    titleEn: 'Fix Letter "v" Falsely Snapping to a Triangle',
+    highlightsTh: [
+      'แก้ตัวรู้จำรูปทรงให้เช็กสัดส่วนการปิดลูปจริงและตรวจว่ามีเส้นหมึกครบทุกด้าน ป้องกันการเขียนตัว v, u หรือเครื่องหมายเปิดกลายเป็นสามเหลี่ยม วงรี หรือเส้นตรง',
+      'ปรับจังหวะการค้างปากกาเพื่อแปลงรูปทรงอัตโนมัติ (เพิ่มระยะค้างก่อนยกเป็น 180 ms และลดรัศมีหยุดนิ่งบนปากกาเป็น 15 px) เพื่อไม่ให้ลั่นระหว่างการเขียนตัวอักษรปกติ',
+    ],
+    highlightsEn: [
+      'Hardened Smart Shape recognition with proportional loop closure and per-edge ink coverage checks so open strokes like "v", "u", or checkmarks no longer snap into triangles, ellipses, or straight lines.',
+      'Tuned hold-to-snap pause detection (180 ms early-lift threshold, 15 px stylus stillness radius) to prevent accidental shape snapping during normal handwriting.',
+    ],
+  },
+  {
     version: '1.7.5',
     date: '2026-11-30',
     titleTh: 'เพิ่มปุ่มแจ้งปัญหา & เสนอแนะ (Google Form)',

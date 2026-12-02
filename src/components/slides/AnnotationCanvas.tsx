@@ -65,10 +65,10 @@ interface AnnotationCanvasProps {
   onCopySnippets?: (copied: SlideSnippet[]) => void;
 }
 
-const LINE_SNAP_HOLD_MS = 280;
-const EARLY_LIFT_CLOSED_SHAPE_PAUSE_MS = 85;
+const LINE_SNAP_HOLD_MS = 320;
+const EARLY_LIFT_CLOSED_SHAPE_PAUSE_MS = 180;
 const LINE_SNAP_STILL_MOUSE_PX = 10;
-const LINE_SNAP_STILL_TOUCH_PEN_PX = 26;
+const LINE_SNAP_STILL_TOUCH_PEN_PX = 15;
 
 const SELECT_RECOLOR_SWATCHES = ['#0f172a', '#2563eb', '#dc2626', '#059669', '#d97706'];
 
