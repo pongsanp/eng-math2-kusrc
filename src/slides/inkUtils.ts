@@ -1286,7 +1286,7 @@ export function recognizeHoldSnapShape(
     }
   }
 
-  // 3. Fallback: crisp Straight Line (only when stroke reasonably traces the chord in smart mode)
+  // 3. Fallback: crisp Straight Line (allows moderate hand-drawn bow/wobble while blocking open letters like v/u)
   if (directSpan < 24) return null;
   let maxPerpSq = 0;
   for (let i = 0; i < pxPts.length; i++) {
@@ -1300,8 +1300,8 @@ export function recognizeHoldSnapShape(
     );
     if (dSq > maxPerpSq) maxPerpSq = dSq;
   }
-  const maxAllowedPerp = Math.max(16, directSpan * 0.15);
-  if (pathLen > directSpan * 1.25 || maxPerpSq > maxAllowedPerp * maxAllowedPerp) {
+  const maxAllowedPerp = Math.max(24, directSpan * 0.28);
+  if (pathLen > directSpan * 1.35 || maxPerpSq > maxAllowedPerp * maxAllowedPerp) {
     return null;
   }
   return { kind: 'line', points: [points[0], points[points.length - 1]] };

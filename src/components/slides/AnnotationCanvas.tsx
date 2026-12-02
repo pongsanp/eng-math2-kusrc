@@ -65,10 +65,10 @@ interface AnnotationCanvasProps {
   onCopySnippets?: (copied: SlideSnippet[]) => void;
 }
 
-const LINE_SNAP_HOLD_MS = 320;
-const EARLY_LIFT_CLOSED_SHAPE_PAUSE_MS = 180;
+const LINE_SNAP_HOLD_MS = 260;
+const EARLY_LIFT_CLOSED_SHAPE_PAUSE_MS = 175;
 const LINE_SNAP_STILL_MOUSE_PX = 10;
-const LINE_SNAP_STILL_TOUCH_PEN_PX = 15;
+const LINE_SNAP_STILL_TOUCH_PEN_PX = 24;
 
 const SELECT_RECOLOR_SWATCHES = ['#0f172a', '#2563eb', '#dc2626', '#059669', '#d97706'];
 
@@ -1177,7 +1177,16 @@ export function AnnotationCanvas({
         (recognized.kind === 'circle' ||
           recognized.kind === 'ellipse' ||
           recognized.kind === 'triangle' ||
-          recognized.kind === 'rect')
+          recognized.kind === 'rect' ||
+          (recognized.kind === 'line' &&
+            Math.hypot(
+              (strokeBeforeLift.points[strokeBeforeLift.points.length - 1][0] -
+                strokeBeforeLift.points[0][0]) *
+                stageW,
+              (strokeBeforeLift.points[strokeBeforeLift.points.length - 1][1] -
+                strokeBeforeLift.points[0][1]) *
+                stageBodyH,
+            ) >= 42))
       ) {
         snapBeforeLift.snapped = true;
         snapBeforeLift.snappedKind = recognized.kind;

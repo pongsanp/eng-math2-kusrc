@@ -14,6 +14,20 @@ export const FEEDBACK_FORM_URL = 'https://forms.gle/gQ9Q1VhH7vVFUwBh9';
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: '1.7.7',
+    date: '2026-12-02',
+    titleTh: 'ปรับการลากค้างแปลงเป็นเส้นตรงให้ติดเสถียรทุกเส้น',
+    titleEn: 'More Reliable Straight-Line Hold Snap for Hand-Drawn Lines',
+    highlightsTh: [
+      'ผ่อนความคลาดเคลื่อนแนวเส้นตรงในโหมด Smart Shape ให้เส้นที่ลากด้วยมือแล้วโค้ง/ส่ายเล็กน้อย (ไม่เกิน 28%) แปลงเป็นเส้นตรงได้เสถียรขึ้น โดยยังกันตัวอักษร v, u ไม่ให้เพี้ยนเช่นเดิม',
+      'ปรับจังหวะค้างปลายเส้นเป็น 260 ms (และรองรับการยกเร็วหลังค้าง >= 175 ms สำหรับเส้นยาว >= 42 px) พร้อมรัศมีหยุดนิ่ง 24 px เพื่อไม่ให้แรงสั่นมือรีเซ็ตตัวจับเวลา',
+    ],
+    highlightsEn: [
+      'Relaxed Smart Shape straight-line tolerance (up to 28% bow deviation, 1.35x path ratio) so freehand lines with slight curvature snap reliably while still rejecting open letters like v/u.',
+      'Restored 260 ms hold-to-snap timer, 24 px stylus stillness radius, and early-lift snap support (>= 175 ms pause for lines >= 42 px) for consistent line straightening.',
+    ],
+  },
+  {
     version: '1.7.6',
     date: '2026-12-02',
     titleTh: 'แก้ปัญหาเขียนตัว v แล้วกลายรูปเป็นสามเหลี่ยม (Smart Shape Snap)',
