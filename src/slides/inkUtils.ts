@@ -1286,13 +1286,21 @@ export function recognizeHoldSnapShape(
     }
   }
 
-  // 3. Fallback: crisp Straight Line (allows moderate hand-drawn bow/wobble while blocking open letters like v/u)
+  // 3. Fallback: crisp Straight Line (simplify first so 240Hz Apple Pencil hold jitter never inflates pathLen)
   if (directSpan < 18) return null;
+  const cleanLinePts = rdpSimplifyPx(pxPts, 3.0);
+  let cleanPathLen = 0;
+  for (let i = 1; i < cleanLinePts.length; i++) {
+    cleanPathLen += Math.hypot(
+      cleanLinePts[i][0] - cleanLinePts[i - 1][0],
+      cleanLinePts[i][1] - cleanLinePts[i - 1][1],
+    );
+  }
   let maxPerpSq = 0;
-  for (let i = 0; i < pxPts.length; i++) {
+  for (let i = 0; i < cleanLinePts.length; i++) {
     const dSq = distPtToSegSq(
-      pxPts[i][0],
-      pxPts[i][1],
+      cleanLinePts[i][0],
+      cleanLinePts[i][1],
       startPx[0],
       startPx[1],
       endPx[0],
@@ -1301,7 +1309,7 @@ export function recognizeHoldSnapShape(
     if (dSq > maxPerpSq) maxPerpSq = dSq;
   }
   const maxAllowedPerp = Math.max(24, directSpan * 0.28);
-  if (pathLen > directSpan * 1.35 || maxPerpSq > maxAllowedPerp * maxAllowedPerp) {
+  if (cleanPathLen > directSpan * 1.35 || maxPerpSq > maxAllowedPerp * maxAllowedPerp) {
     return null;
   }
   return { kind: 'line', points: [points[0], points[points.length - 1]] };

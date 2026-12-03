@@ -14,6 +14,18 @@ export const FEEDBACK_FORM_URL = 'https://forms.gle/gQ9Q1VhH7vVFUwBh9';
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: '1.7.9',
+    date: '2026-12-03',
+    titleTh: 'แก้เส้นตรงบน Apple Pencil (240 Hz) ไม่ยอมแปลงเป็นเส้นตรงเมื่อค้างปลายเส้น',
+    titleEn: 'Fix Apple Pencil 240 Hz Hold Jitter Blocking Straight-Line Snap',
+    highlightsTh: [
+      'แก้บั๊กสำคัญบน iPad/Apple Pencil: เดิมจุดสั่นย่อยระดับ sub-pixel (240 Hz) ระหว่างค้างปลายปากกาทำให้ความยาวเส้นรวม (pathLen) พุ่งเกินเกณฑ์จนเส้นตรงไม่ยอม Snap — ปรับให้กรองจุดสั่นด้วย RDP simplification ก่อนคำนวณความตรง ทำให้เส้นตรง Snap ติดเสถียรทุกเส้นเหมือนสามเหลี่ยมและสี่เหลี่ยม',
+    ],
+    highlightsEn: [
+      'Fixed a critical iPad/Apple Pencil bug where 240 Hz micro-jitter while holding still inflated raw pathLen past the straight-line ratio threshold; straight-line detection now measures path length after RDP simplification so lines snap consistently.',
+    ],
+  },
+  {
     version: '1.7.8',
     date: '2026-12-03',
     titleTh: 'แก้เส้นตรงติดง่ายขึ้น, แก้ลายมือเลื่อนตอนซูม/เปลี่ยนหน้า & หมุน 3D ระหว่างใช้เลเซอร์',
