@@ -10,6 +10,7 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   ArrowUpDown,
+  Camera,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -49,11 +50,15 @@ import {
 import {
   CH1_VISIBLE_SLIDES,
   getExampleDashboardTarget,
+} from '../../slides/ch1SlidesData';
+import { CH2_VISIBLE_SLIDES } from '../../slides/ch2SlidesData';
+import {
   getLocalizedSlide,
-  type Ch1DashboardTarget,
+  type DashboardTarget,
+  type SlideChapterId,
   type SlideDef,
   type SlideFormulaBlock,
-} from '../../slides/ch1SlidesData';
+} from '../../slides/slideTypes';
 import {
   clearDeckInk,
   clearDeckSnippets,
@@ -75,10 +80,13 @@ import {
   detectStandalonePwa,
   drawStrokeOnContext,
   isStylusTouch,
+  loadCaptured3DSnapshot,
   renderStrokesForExport,
   resolveSwipeDirection,
+  saveCaptured3DSnapshot,
   type AnnotationTool,
   type BlankPaperStyle,
+  type Captured3DSnapshot,
   type CustomBlankPage,
   type EraserMode,
   type InkStroke,
@@ -94,7 +102,7 @@ import {
   type SnapShapeMode,
   type ToolbarDock,
 } from '../../slides/inkUtils';
-import { MiniScene3D } from './MiniScene3D';
+import { MiniScene3D, type MiniSceneFrameSize } from './MiniScene3D';
 import { RichMathText } from './RichMathText';
 import { SlidePrintView } from './SlidePrintView';
 import { VersionBadge } from '../VersionBadge';
@@ -112,13 +120,16 @@ import {
 } from '../../slides/notebookStorage';
 
 interface SlidesDeckProps {
+  chapter?: SlideChapterId;
+  onChangeChapter?: (chapter: SlideChapterId) => void;
   onBackToDashboard: () => void;
-  onOpenDashboardTarget?: (target: Ch1DashboardTarget) => void;
+  onOpenDashboardTarget?: (target: DashboardTarget) => void;
   lang: SlideLang;
   onChangeLang: (lang: SlideLang) => void;
 }
 
 interface SlidesDeckInnerProps extends SlidesDeckProps {
+  chapter: SlideChapterId;
   storageDeckId: string;
   legacyInkKey?: string;
   notebooks: SlideNotebook[];
@@ -329,19 +340,21 @@ function readSavedSlideEntryId(storageDeckId: string): number | null {
 }
 
 export function SlidesDeck(props: SlidesDeckProps) {
+  const chapter: SlideChapterId = props.chapter ?? 'ch1';
   const isEn = props.lang === 'en';
   const nbSync = useNotebooksSync(isEn);
-  const storageDeckId = getNotebookStorageDeckId(props.lang, nbSync.activeNotebookId);
+  const storageDeckId = getNotebookStorageDeckId(props.lang, nbSync.activeNotebookId, chapter);
   const legacyInkKey =
-    props.lang === 'th' && nbSync.activeNotebookId === DEFAULT_NOTEBOOK_ID
+    chapter === 'ch1' && props.lang === 'th' && nbSync.activeNotebookId === DEFAULT_NOTEBOOK_ID
       ? LEGACY_INK_STORAGE_KEY
       : undefined;
 
-  // Keying by storageDeckId (language + active notebook) cleanly isolates strokes, blank pages, undo stack, and sync
+  // Keying by storageDeckId (language + chapter + active notebook) cleanly isolates strokes, blank pages, undo stack, and sync
   return (
     <SlidesDeckInner
       key={storageDeckId}
       {...props}
+      chapter={chapter}
       storageDeckId={storageDeckId}
       legacyInkKey={legacyInkKey}
       notebooks={nbSync.notebooks}
@@ -359,6 +372,8 @@ export function SlidesDeck(props: SlidesDeckProps) {
 }
 
 function SlidesDeckInner({
+  chapter,
+  onChangeChapter,
   onBackToDashboard,
   onOpenDashboardTarget,
   lang,
@@ -373,19 +388,23 @@ function SlidesDeckInner({
   onDeleteNotebook,
 }: SlidesDeckInnerProps) {
   const isEn = lang === 'en';
+  const chapterSlides = chapter === 'ch2' ? CH2_VISIBLE_SLIDES : CH1_VISIBLE_SLIDES;
+  const chapterNum = chapter === 'ch2' ? 2 : 1;
   const lastEntryStorageKey = getLastSlideEntryStorageKey(storageDeckId);
   const pendingRestoreIdRef = useRef<number | null>(readSavedSlideEntryId(storageDeckId));
   const hydratedRef = useRef(false);
   const [slideIdx, setSlideIdx] = useState(() => {
     const savedId = readSavedSlideEntryId(storageDeckId);
     if (savedId !== null && savedId > 0) {
-      const idx = CH1_VISIBLE_SLIDES.findIndex((s) => s.id === savedId);
+      const idx = chapterSlides.findIndex((s) => s.id === savedId);
       if (idx >= 0) return idx;
     }
     return 0;
   });
   const [overviewOpen, setOverviewOpen] = useState(false);
   const [textScale, setTextScale] = useState<TextScale>('large');
+  const [conceptSceneSize, setConceptSceneSize] = useState<MiniSceneFrameSize>('lg');
+  const [exampleSceneDims, setExampleSceneDims] = useState<Record<string, { w: number; h: number }>>({});
   const [navDirection, setNavDirection] = useState<NavDirection>(() => {
     try {
       const saved = window.localStorage.getItem(NAV_DIR_STORAGE_KEY);
@@ -465,6 +484,9 @@ function SlidesDeckInner({
   const [selectionShape, setSelectionShape] = useState<SelectionShape>('lasso');
   const [clipboardStrokes, setClipboardStrokes] = useState<InkStroke[]>([]);
   const [clipboardSnippets, setClipboardSnippets] = useState<SlideSnippet[]>([]);
+  const [capturedSnapshot, setCapturedSnapshot] = useState<Captured3DSnapshot | null>(() =>
+    loadCaptured3DSnapshot(),
+  );
   const [selectTrigger, setSelectTrigger] = useState<{ indices: number[]; seq: number } | null>(null);
   const [laserStyle, setLaserStyle] = useState<LaserStyle>('trail');
   const [penStyle, setPenStyle] = useState<PenStyle>('mono');
@@ -495,6 +517,26 @@ function SlidesDeckInner({
     w: number;
     boxW: number;
     boxH: number;
+  } | null>(null);
+  const snippetResizeRef = useRef<{
+    slideId: number;
+    id: string;
+    pointerId: number;
+    startClientX: number;
+    origW: number;
+    x: number;
+    boxW: number;
+  } | null>(null);
+  const exampleBoxResizeRef = useRef<{
+    key: string;
+    pointerId: number;
+    startClientX: number;
+    startClientY: number;
+    origW: number;
+    origH: number;
+    maxW: number;
+    maxH: number;
+    scale: number;
   } | null>(null);
   const undoHistoryRef = useRef<Record<number, InkStroke[][]>>({});
   const [undoCountBySlide, setUndoCountBySlide] = useState<Record<number, number>>({});
@@ -585,7 +627,7 @@ function SlidesDeckInner({
       if (pendingId !== null) {
         const effectivePages =
           customPagesRef.current.length > 0 ? customPagesRef.current : loadedPages;
-        const entries = buildOrderedDeckEntries(CH1_VISIBLE_SLIDES, effectivePages);
+        const entries = buildOrderedDeckEntries(chapterSlides, effectivePages);
         const restoredIdx = entries.findIndex((e) => e.id === pendingId);
         if (restoredIdx >= 0) {
           setSlideIdx(restoredIdx);
@@ -596,7 +638,7 @@ function SlidesDeckInner({
     return () => {
       cancelled = true;
     };
-  }, [storageDeckId, legacyInkKey]);
+  }, [storageDeckId, legacyInkKey, chapterSlides]);
 
   const handleApplyCloudSnapshot = useCallback((snapshot: DeckDataSnapshot) => {
     undoHistoryRef.current = {};
@@ -669,8 +711,8 @@ function SlidesDeckInner({
   });
 
   const orderedEntries = useMemo(
-    () => buildOrderedDeckEntries(CH1_VISIBLE_SLIDES, customPages),
-    [customPages],
+    () => buildOrderedDeckEntries(chapterSlides, customPages),
+    [chapterSlides, customPages],
   );
 
   const totalEntries = orderedEntries.length;
@@ -922,6 +964,27 @@ function SlidesDeckInner({
       updateSlideSnippets(activeId, (prev) => [...prev, ...clonedSnips]);
     }
   }, [activeId, clipboardSnippets, clipboardStrokes, updateSlideSnippets, updateSlideStrokes]);
+
+  const handlePasteCapturedSnapshot = useCallback(() => {
+    const snap = capturedSnapshot ?? loadCaptured3DSnapshot();
+    if (!snap) return;
+    const existingImgCount = (snippetsRef.current[activeId] ?? []).filter(
+      (s) => s.kind === 'image',
+    ).length;
+    const bump = (existingImgCount % 4) * 0.025;
+    const newSnippet: SlideSnippet = {
+      id: createSnippetId(),
+      x: Math.min(0.6, 0.54 + bump),
+      y: Math.min(0.62, 0.14 + bump),
+      w: 0.36,
+      kind: 'image',
+      label: isEn ? (snap.labelEn ?? snap.label) : snap.label,
+      latex: snap.latex,
+      imageDataUrl: snap.dataUrl,
+      tone: 'sky',
+    };
+    updateSlideSnippets(activeId, (prev) => [...prev, newSnippet]);
+  }, [activeId, capturedSnapshot, isEn, updateSlideSnippets]);
 
   const handleUndoStroke = useCallback(() => {
     const cur = strokesRef.current[activeId] ?? [];
@@ -1249,7 +1312,7 @@ function SlidesDeckInner({
 
   const handleStepBlankPage = useCallback(
     (pageId: number, dir: -1 | 1) => {
-      const entries = buildOrderedDeckEntries(CH1_VISIBLE_SLIDES, customPagesRef.current);
+      const entries = buildOrderedDeckEntries(chapterSlides, customPagesRef.current);
       const curIdx = entries.findIndex((e) => e.id === pageId);
       const targetIdx = curIdx + dir;
       if (curIdx < 0 || targetIdx < 0 || targetIdx >= entries.length) return;
@@ -1305,12 +1368,12 @@ function SlidesDeckInner({
       void saveCustomBlankPages(storageDeckId, normalized);
       cloudSync.notifyMetaDirty();
       if (activeId === pageId) {
-        const nextOrdered = buildOrderedDeckEntries(CH1_VISIBLE_SLIDES, normalized);
+        const nextOrdered = buildOrderedDeckEntries(chapterSlides, normalized);
         const newIdx = nextOrdered.findIndex((e) => e.id === pageId);
         if (newIdx >= 0) setSlideIdx(newIdx);
       }
     },
-    [activeId, storageDeckId, cloudSync],
+    [activeId, chapterSlides, storageDeckId, cloudSync],
   );
 
   const handleMoveBlankAfterAnchor = useCallback(
@@ -1972,6 +2035,29 @@ function SlidesDeckInner({
               onDeleteNotebook={onDeleteNotebook}
             />
 
+            {onChangeChapter && (
+              <div className="flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-xl text-[12px] sm:text-[13px] font-bold">
+                {(['ch1', 'ch2'] as const).map((chId) => (
+                  <button
+                    key={chId}
+                    type="button"
+                    onClick={() => {
+                      if (chId === chapter) return;
+                      void cloudSync.flushPendingSync();
+                      onChangeChapter(chId);
+                    }}
+                    className={`px-2 py-1 rounded-lg transition ${
+                      chapter === chId
+                        ? 'bg-indigo-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {isEn ? (chId === 'ch1' ? 'Ch.1' : 'Ch.2') : (chId === 'ch1' ? 'บท 1' : 'บท 2')}
+                  </button>
+                ))}
+              </div>
+            )}
+
             <div className="hidden lg:flex items-center gap-1 bg-slate-100 p-0.5 rounded-xl text-[13px] font-semibold">
               <button
                 type="button"
@@ -2085,6 +2171,36 @@ function SlidesDeckInner({
               <FilePlus2 className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{isEn ? '+ Blank' : '+ หน้าเปล่า'}</span>
             </button>
+
+            {capturedSnapshot && (
+              <div className="inline-flex items-center rounded-xl border border-violet-300 bg-violet-50 p-0.5 text-[12px] sm:text-[13px] font-bold">
+                <button
+                  type="button"
+                  onClick={handlePasteCapturedSnapshot}
+                  title={
+                    isEn
+                      ? `Paste captured 3D image onto this page (${capturedSnapshot.labelEn ?? capturedSnapshot.label})`
+                      : `วางภาพมุมกล้อง 3D ที่แคปไว้ลงหน้านี้ (${capturedSnapshot.label})`
+                  }
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg hover:bg-violet-100 text-violet-800 transition"
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                  <span>{isEn ? 'Paste 3D' : 'วางภาพ 3D'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    saveCaptured3DSnapshot(null);
+                    setCapturedSnapshot(null);
+                  }}
+                  title={isEn ? 'Clear captured 3D snapshot' : 'ล้างภาพ 3D ที่แคปไว้'}
+                  aria-label={isEn ? 'Clear captured 3D snapshot' : 'ล้างภาพ 3D'}
+                  className="p-1 rounded-lg hover:bg-violet-200/70 text-violet-600 transition"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            )}
 
             {/* Compact / Focus Writing Mode (hides footer to maximize slide space on 7" tablets) */}
             <button
@@ -2598,8 +2714,8 @@ function SlidesDeckInner({
               <div className="shrink-0 flex items-center justify-between gap-2 px-1 pb-2 border-b border-slate-100">
                 <div className="text-xs sm:text-sm font-bold text-slate-700">
                   {isEn
-                    ? `Chapter 1 (${totalEntries} pages)`
-                    : `สารบัญบทที่ 1 (${totalEntries} หน้า)`}
+                    ? `Chapter ${chapterNum} (${totalEntries} pages)`
+                    : `สารบัญบทที่ ${chapterNum} (${totalEntries} หน้า)`}
                 </div>
                 <div className="flex items-center gap-1.5">
                   <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-bold">
@@ -3467,6 +3583,16 @@ function SlidesDeckInner({
                                   </button>
                                 );
                               })()}
+                              {capturedSnapshot && (
+                                <button
+                                  type="button"
+                                  onClick={handlePasteCapturedSnapshot}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white shadow-xs transition shrink-0"
+                                >
+                                  <Camera className="w-3 h-3" />
+                                  <span>{isEn ? 'Paste 3D' : 'วางภาพ 3D'}</span>
+                                </button>
+                              )}
                             </div>
                           )}
                         </div>
@@ -3980,13 +4106,9 @@ function SlidesDeckInner({
                 >
                 {activeEntry.kind === 'blank' ? (
                   <div
-                    className="flex-1 rounded-2xl border border-dashed border-slate-300 bg-white p-4 flex items-end justify-end text-sm text-slate-400"
+                    className="flex-1 rounded-2xl border border-dashed border-slate-300 bg-white p-4"
                     style={getBlankPaperStyleCss(activeEntry.page.paperStyle)}
-                  >
-                    {isEn
-                      ? 'Blank note sheet — use "Write" or Apple Pencil to jot extra derivations'
-                      : 'หน้ากระดาษจดเพิ่มเติม — เปิด “เขียน” เพื่อจดทดลองคำนวณหรือตัวอย่างเพิ่มได้เต็มหน้า'}
-                  </div>
+                  />
                 ) : activeBuiltinSlide?.kind === 'example' && activeLoc?.examples ? (
                   <div
                     className={`flex-1 min-h-0 flex flex-col ${
@@ -4034,45 +4156,131 @@ function SlidesDeckInner({
                         </div>
 
                         {(() => {
+                          const hasExampleScene = Boolean(ex.scene3D || ex.sceneCh2);
+                          const dimKey = `${activeId}-${exIdx}`;
+                          const customDims = exampleSceneDims[dimKey];
                           const writeArea = (
                             <div
-                              className={`${ex.scene3D ? 'col-span-8 h-full' : 'flex-1'} ${
+                              className={`w-full h-full ${
                                 activeLoc.examples && activeLoc.examples.length > 1
                                   ? 'min-h-[165px]'
                                   : 'min-h-[250px]'
-                              } rounded-2xl border border-dashed border-slate-300 bg-white p-3 flex items-end justify-end text-xs text-slate-400`}
+                              } rounded-2xl border border-dashed border-slate-300 bg-white`}
                               style={{
                                 backgroundImage: 'radial-gradient(#cbd5e1 1px, transparent 1px)',
                                 backgroundSize: '20px 20px',
                               }}
-                            >
-                              {isEn
-                                ? 'Enable "Write" to annotate live with Apple Pencil'
-                                : 'เปิด “เขียน” เพื่อเขียนวิธีทำสดด้วย Apple Pencil'}
-                            </div>
+                            />
                           );
 
-                          if (!ex.scene3D) return writeArea;
+                          if (!hasExampleScene) {
+                            return <div className="flex-1 min-h-0 flex">{writeArea}</div>;
+                          }
                           return (
-                            <div className="flex-1 min-h-0 grid grid-cols-12 gap-3">
+                            <div className="flex-1 min-h-0 relative">
                               {writeArea}
                               <div
-                                className={`col-span-4 min-h-0 relative ${
+                                style={
+                                  customDims
+                                    ? { width: `${customDims.w}px`, height: `${customDims.h}px` }
+                                    : {
+                                        width: '34%',
+                                        minWidth: '210px',
+                                        height: 'calc(100% - 16px)',
+                                      }
+                                }
+                                className={`absolute top-2 right-2 ${
                                   drawEnabled && (toolMode !== 'laser' || pencilOnly) ? 'z-[25]' : 'z-10'
                                 }`}
                               >
                                 <MiniScene3D
+                                  key={`${chapter}-${activeId}-${exIdx}`}
                                   customScene={ex.scene3D}
+                                  customCh2={ex.sceneCh2}
                                   hintTh={ex.displaySceneHint}
                                   compact
                                   aboveInk={drawEnabled && (toolMode !== 'laser' || pencilOnly)}
                                   lang={lang}
-                                  onOpenDashboard={(() => {
-                                    if (!onOpenDashboardTarget || !activeBuiltinSlide) return undefined;
-                                    const target = getExampleDashboardTarget(activeBuiltinSlide.id, exIdx);
-                                    return target ? () => onOpenDashboardTarget(target) : undefined;
-                                  })()}
+                                  onOpenDashboardTarget={onOpenDashboardTarget}
+                                  onOpenDashboard={
+                                    chapter === 'ch1'
+                                      ? (() => {
+                                          if (!onOpenDashboardTarget || !activeBuiltinSlide) return undefined;
+                                          const target = getExampleDashboardTarget(activeBuiltinSlide.id, exIdx);
+                                          return target ? () => onOpenDashboardTarget(target) : undefined;
+                                        })()
+                                      : undefined
+                                  }
                                 />
+                                {/* Free corner drag-resize handle (does not reflow prompt or ink) */}
+                                <button
+                                  type="button"
+                                  data-floating-toolbar="true"
+                                  title={
+                                    isEn
+                                      ? 'Drag corner with finger or stylus to resize 3D frame'
+                                      : 'ลากมุมซ้ายล่างด้วยนิ้วหรือปากกาเพื่อย่อ/ขยายกรอบ 3D ตามใจ'
+                                  }
+                                  aria-label={isEn ? 'Resize 3D frame' : 'ย่อ/ขยายกรอบ 3D'}
+                                  onPointerDown={(e) => {
+                                    e.stopPropagation();
+                                    const boxEl = e.currentTarget.parentElement;
+                                    const wrapEl = boxEl?.parentElement;
+                                    if (!boxEl || !wrapEl) return;
+                                    const boxRect = boxEl.getBoundingClientRect();
+                                    const unscaledW = boxEl.offsetWidth || boxRect.width;
+                                    const unscaledH = boxEl.offsetHeight || boxRect.height;
+                                    const scale = Math.max(0.25, boxRect.width / Math.max(1, unscaledW));
+                                    const wrapUnscaledW = wrapEl.offsetWidth || wrapEl.getBoundingClientRect().width / scale;
+                                    const wrapUnscaledH = wrapEl.offsetHeight || wrapEl.getBoundingClientRect().height / scale;
+                                    e.currentTarget.setPointerCapture(e.pointerId);
+                                    exampleBoxResizeRef.current = {
+                                      key: dimKey,
+                                      pointerId: e.pointerId,
+                                      startClientX: e.clientX,
+                                      startClientY: e.clientY,
+                                      origW: unscaledW,
+                                      origH: unscaledH,
+                                      maxW: Math.max(240, wrapUnscaledW - 36),
+                                      maxH: Math.max(180, wrapUnscaledH - 16),
+                                      scale,
+                                    };
+                                  }}
+                                  onPointerMove={(e) => {
+                                    const r = exampleBoxResizeRef.current;
+                                    if (!r || r.key !== dimKey || r.pointerId !== e.pointerId) return;
+                                    e.stopPropagation();
+                                    const dxStage = (r.startClientX - e.clientX) / r.scale;
+                                    const dyStage = (e.clientY - r.startClientY) / r.scale;
+                                    const nextW = Math.round(
+                                      Math.max(175, Math.min(r.maxW, r.origW + dxStage)),
+                                    );
+                                    const nextH = Math.round(
+                                      Math.max(135, Math.min(r.maxH, r.origH + dyStage)),
+                                    );
+                                    setExampleSceneDims((prev) => ({
+                                      ...prev,
+                                      [r.key]: { w: nextW, h: nextH },
+                                    }));
+                                  }}
+                                  onPointerUp={(e) => {
+                                    const r = exampleBoxResizeRef.current;
+                                    if (r && r.key === dimKey && r.pointerId === e.pointerId) {
+                                      exampleBoxResizeRef.current = null;
+                                      try {
+                                        e.currentTarget.releasePointerCapture(e.pointerId);
+                                      } catch {
+                                        // ignore
+                                      }
+                                    }
+                                  }}
+                                  onPointerCancel={() => {
+                                    exampleBoxResizeRef.current = null;
+                                  }}
+                                  className="absolute -bottom-1.5 -left-1.5 z-30 w-6 h-6 rounded-full bg-white/95 border border-sky-400 text-sky-700 shadow-md flex items-center justify-center text-[12px] font-bold hover:bg-sky-50 touch-none cursor-nesw-resize pointer-events-auto"
+                                >
+                                  ↙
+                                </button>
                               </div>
                             </div>
                           );
@@ -4102,7 +4310,7 @@ function SlidesDeckInner({
                           data-snip-idx={String(cIdx)}
                           className={`rounded-2xl border border-slate-200 bg-slate-50/70 ${
                             activeBuiltinSlide?.kind === 'summary'
-                              ? 'p-3 space-y-1 flex flex-col justify-between'
+                              ? 'p-3.5 space-y-2.5 flex flex-col justify-start'
                               : 'p-3.5 space-y-1.5'
                           }`}
                         >
@@ -4163,17 +4371,30 @@ function SlidesDeckInner({
 
                     {activeBuiltinSlide?.embed3D && (
                       <div
-                        className={`col-span-6 sticky top-0 h-[520px] ${
+                        className={`col-span-6 sticky top-0 flex justify-end ${
                           drawEnabled && (toolMode !== 'laser' || pencilOnly) ? 'z-[25]' : 'z-10'
                         }`}
                       >
-                        <MiniScene3D
-                          embed={activeBuiltinSlide.embed3D}
-                          hintTh={activeLoc?.embedHint}
-                          aboveInk={drawEnabled && (toolMode !== 'laser' || pencilOnly)}
-                          lang={lang}
-                          onOpenDashboardTarget={onOpenDashboardTarget}
-                        />
+                        <div
+                          className={
+                            conceptSceneSize === 'sm'
+                              ? 'w-[72%] h-[270px]'
+                              : conceptSceneSize === 'md'
+                                ? 'w-[86%] h-[390px]'
+                                : 'w-full h-[520px]'
+                          }
+                        >
+                          <MiniScene3D
+                            key={`concept-${chapter}-${activeId}-${activeBuiltinSlide.embed3D}`}
+                            embed={activeBuiltinSlide.embed3D}
+                            hintTh={activeLoc?.embedHint}
+                            aboveInk={drawEnabled && (toolMode !== 'laser' || pencilOnly)}
+                            lang={lang}
+                            frameSize={conceptSceneSize}
+                            onChangeFrameSize={setConceptSceneSize}
+                            onOpenDashboardTarget={onOpenDashboardTarget}
+                          />
+                        </div>
                       </div>
                     )}
                   </div>
@@ -4191,17 +4412,27 @@ function SlidesDeckInner({
                         width: `${snip.w * 100}%`,
                       }}
                       className={`absolute z-[15] pointer-events-none rounded-xl border px-3 py-2 shadow-md ${
-                        snip.kind === 'formula'
-                          ? toneClasses(snip.tone)
-                          : snip.kind === 'prompt'
-                            ? 'bg-sky-50/95 border-sky-300 text-slate-900'
-                            : 'bg-slate-50/95 border-slate-300 text-slate-900'
+                        snip.kind === 'image'
+                          ? 'bg-white/95 border-violet-300 text-slate-900'
+                          : snip.kind === 'formula'
+                            ? toneClasses(snip.tone)
+                            : snip.kind === 'prompt'
+                              ? 'bg-sky-50/95 border-sky-300 text-slate-900'
+                              : 'bg-slate-50/95 border-slate-300 text-slate-900'
                       }`}
                     >
                       {snip.label && (
                         <div className="text-[13px] font-bold opacity-75 mb-0.5 pr-16">
                           {snip.label}
                         </div>
+                      )}
+                      {snip.kind === 'image' && snip.imageDataUrl && (
+                        <img
+                          src={snip.imageDataUrl}
+                          alt={snip.label ?? 'Captured 3D view'}
+                          draggable={false}
+                          className="w-full h-auto rounded-lg border border-slate-200 object-contain my-1 select-none"
+                        />
                       )}
                       {snip.latex && (
                         <div className="text-[20px] leading-normal overflow-x-auto overflow-y-hidden py-0.5">
@@ -4288,25 +4519,58 @@ function SlidesDeckInner({
                         </button>
                         <button
                           type="button"
-                          title={isEn ? 'Cycle card width' : 'สลับความกว้างกล่อง'}
-                          onClick={(e) => {
+                          title={
+                            isEn
+                              ? 'Drag left/right with finger or stylus to resize width freely'
+                              : 'ลากซ้าย/ขวาด้วยนิ้วหรือปากกาเพื่อย่อ/ขยายขนาดตามใจ'
+                          }
+                          aria-label={isEn ? 'Resize card width' : 'ย่อ/ขยายขนาด'}
+                          onPointerDown={(e) => {
                             e.stopPropagation();
-                            const nextW = snip.w < 0.38 ? 0.48 : snip.w < 0.6 ? 0.72 : 0.3;
-                            updateSlideSnippets(activeId, (prev) =>
+                            const bodyEl = slideBodyAreaRef.current;
+                            if (!bodyEl) return;
+                            const bodyRect = bodyEl.getBoundingClientRect();
+                            e.currentTarget.setPointerCapture(e.pointerId);
+                            snippetResizeRef.current = {
+                              slideId: activeId,
+                              id: snip.id,
+                              pointerId: e.pointerId,
+                              startClientX: e.clientX,
+                              origW: snip.w,
+                              x: snip.x,
+                              boxW: bodyRect.width || STAGE_WIDTH,
+                            };
+                          }}
+                          onPointerMove={(e) => {
+                            const r = snippetResizeRef.current;
+                            if (!r || r.id !== snip.id || r.pointerId !== e.pointerId) return;
+                            e.stopPropagation();
+                            const dxNorm = (e.clientX - r.startClientX) / r.boxW;
+                            const maxW = Math.max(0.2, 0.98 - r.x);
+                            const nextW = Math.max(0.14, Math.min(maxW, r.origW + dxNorm));
+                            updateSlideSnippets(r.slideId, (prev) =>
                               prev.map((item) =>
-                                item.id === snip.id
-                                  ? {
-                                      ...item,
-                                      w: nextW,
-                                      x: Math.min(item.x, Math.max(0.02, 0.98 - nextW)),
-                                    }
-                                  : item,
+                                item.id === r.id ? { ...item, w: nextW } : item,
                               ),
                             );
                           }}
-                          className="px-1 py-0.5 rounded hover:bg-slate-100 text-slate-600"
+                          onPointerUp={(e) => {
+                            const r = snippetResizeRef.current;
+                            if (r && r.id === snip.id && r.pointerId === e.pointerId) {
+                              snippetResizeRef.current = null;
+                              try {
+                                e.currentTarget.releasePointerCapture(e.pointerId);
+                              } catch {
+                                // ignore
+                              }
+                            }
+                          }}
+                          onPointerCancel={() => {
+                            snippetResizeRef.current = null;
+                          }}
+                          className="px-1.5 py-0.5 rounded-full hover:bg-sky-50 text-sky-700 cursor-ew-resize touch-none"
                         >
-                          {snip.w < 0.38 ? 'S' : snip.w < 0.6 ? 'M' : 'L'}
+                          ↔ {Math.round(snip.w * 100)}%
                         </button>
                         <button
                           type="button"
@@ -4366,8 +4630,8 @@ function SlidesDeckInner({
                 </span>
                 <span>
                   {isEn
-                    ? `Chapter 1 • Lecture ${activeLecture} • Page ${safeSlideIdx + 1} / ${totalEntries}`
-                    : `บทที่ 1 • คาบที่ ${activeLecture} • หน้า ${safeSlideIdx + 1} / ${totalEntries}`}
+                    ? `Chapter ${chapterNum} • Lecture ${activeLecture} • Page ${safeSlideIdx + 1} / ${totalEntries}`
+                    : `บทที่ ${chapterNum} • คาบที่ ${activeLecture} • หน้า ${safeSlideIdx + 1} / ${totalEntries}`}
                 </span>
               </div>
               </div>
@@ -4427,6 +4691,7 @@ function SlidesDeckInner({
 
       {/* Hidden Print/PDF Export Layout */}
       <SlidePrintView
+        chapter={chapter}
         includeInk={printIncludeInk}
         inkImagesBySlide={inkImagesBySlide}
         snippetsBySlide={snippetsBySlide}

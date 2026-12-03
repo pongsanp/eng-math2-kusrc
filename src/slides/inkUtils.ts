@@ -294,11 +294,65 @@ export interface SlideSnippet {
   x: number; // normalized [0..0.9]
   y: number; // normalized [-headerRatio..0.95] (0..1 = body)
   w: number; // normalized width fraction [0.2..0.9]
-  kind: 'formula' | 'card' | 'prompt';
+  kind: 'formula' | 'card' | 'prompt' | 'image';
   label?: string;
   latex?: string;
   text?: string;
+  imageDataUrl?: string;
   tone?: 'sky' | 'emerald' | 'amber' | 'rose' | 'slate';
+}
+
+export interface Captured3DSnapshot {
+  id: string;
+  dataUrl: string;
+  label: string;
+  labelEn?: string;
+  latex?: string;
+  chapter: 'ch1' | 'ch2' | 'ch3';
+  capturedAt: number;
+}
+
+export const CAPTURED_3D_SNAPSHOT_KEY = 'eng_math_2_captured_3d_snapshot_v1';
+
+export function saveCaptured3DSnapshot(snap: Captured3DSnapshot | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (!snap) {
+      window.localStorage.removeItem(CAPTURED_3D_SNAPSHOT_KEY);
+      return;
+    }
+    window.localStorage.setItem(CAPTURED_3D_SNAPSHOT_KEY, JSON.stringify(snap));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function loadCaptured3DSnapshot(): Captured3DSnapshot | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(CAPTURED_3D_SNAPSHOT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<Captured3DSnapshot>;
+    if (
+      typeof parsed?.id === 'string' &&
+      typeof parsed?.dataUrl === 'string' &&
+      parsed.dataUrl.startsWith('data:image/') &&
+      typeof parsed?.label === 'string'
+    ) {
+      return {
+        id: parsed.id,
+        dataUrl: parsed.dataUrl,
+        label: parsed.label,
+        labelEn: typeof parsed.labelEn === 'string' ? parsed.labelEn : undefined,
+        latex: typeof parsed.latex === 'string' ? parsed.latex : undefined,
+        chapter: parsed.chapter === 'ch2' || parsed.chapter === 'ch3' ? parsed.chapter : 'ch1',
+        capturedAt: typeof parsed.capturedAt === 'number' ? parsed.capturedAt : Date.now(),
+      };
+    }
+  } catch {
+    // Ignore parse errors
+  }
+  return null;
 }
 
 export interface InkStroke {

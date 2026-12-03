@@ -14,6 +14,24 @@ export const FEEDBACK_FORM_URL = 'https://forms.gle/gQ9Q1VhH7vVFUwBh9';
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: '1.8.0',
+    date: '2026-12-03',
+    titleTh: 'เพิ่มชุดสไลด์บทที่ 2 (35 หน้า) แบบ Interactive 3D + ปุ่มเฉลยรูป 3 มิติในหน้าโจทย์',
+    titleEn: 'Add Chapter 2 Interactive 3D Lecture Slides (35 Slides) with Reveal-3D in Examples',
+    highlightsTh: [
+      'เพิ่มชุดสไลด์บทที่ 2: พื้นผิวในปริภูมิสามมิติ (2 คาบเรียน • 35 หน้า) ทั้งภาษาไทยและ EP/Inter พร้อมสมุดบันทึกแยกส่วน (บท 1 / บท 2) และ Export PDF',
+      'หน้าเนื้อหาหมุนดู 3D ได้จริงทุกทรง (Plane, Ellipsoid, Hyperboloid 1 & 2 ชิ้น, Cone, Paraboloid, Saddle, Cylinders, Translation) พร้อมปุ่มสลับแกนสมมาตร, ตัวเลื่อนระนาบตัด k สด, และโหมดรูปเงาเทียบก่อนเลื่อนแกน',
+      'หน้าโจทย์ตัวอย่างขึ้นกล่องแกน (x, y, z) เปล่าให้นักศึกษาฝึกสเก็ตช์ก่อน กด "แสดงรูป 3D" เพื่อเปิดเฉลยพื้นผิว 3 มิติแบบหมุนได้ หรือกดเปิดต่อใน 3D Dashboard',
+      'เพิ่มตัวอย่างคำนวณ Hyperbolic Paraboloid (รูปอานม้า), นำโจทย์ Translation ภาษาอังกฤษทั้ง 3 ข้อมาลงในทั้งชุดไทย/EP, และแก้สมการโจทย์ไฮเพอร์โบลาในสไลด์เดิมเป็น 4y² - 9x² = 36',
+    ],
+    highlightsEn: [
+      'Added full bilingual Chapter 2 Interactive 3D lecture deck (Surfaces in 3D Space • 2 Lectures, 35 slides) with isolated per-chapter notebook storage and PDF export',
+      'Interactive Concept 3D panels for Planes, Ellipsoid, Hyperboloids of 1 & 2 Sheets, Elliptic Cone, Elliptic Paraboloid, Saddle, Cylinders, and Translation of Axes (with axis selector, live slicing plane k, and ghost toggle)',
+      'Example slides start with blank (x, y, z) axes for live sketching before tapping "Reveal 3D" to inspect the rotatable solution surface or jumping straight to the 3D Dashboard',
+      'Added a worked Hyperbolic Paraboloid (Saddle) calculation example, unified all 3 Translation exercises across both TH/EN decks, and corrected 4y² - 9x² = 36',
+    ],
+  },
+  {
     version: '1.7.9',
     date: '2026-12-03',
     titleTh: 'แก้เส้นตรงบน Apple Pencil (240 Hz) ไม่ยอมแปลงเป็นเส้นตรงเมื่อค้างปลายเส้น',

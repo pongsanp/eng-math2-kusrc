@@ -4,6 +4,7 @@ import {
   saveCustomBlankPages,
 } from './inkStorage';
 import type { SlideLang } from './inkUtils';
+import type { SlideChapterId } from './slideTypes';
 
 export interface SlideNotebook {
   id: string;
@@ -21,7 +22,18 @@ export interface LocalNotebooksState {
 export const DEFAULT_NOTEBOOK_ID = 'default';
 const NOTEBOOKS_LIST_KEY = 'eng_math_2_notebooks_v1';
 const ACTIVE_NOTEBOOK_KEY = 'eng_math_2_active_notebook_v1';
-const BASE_DECK_ID = 'ch1';
+
+export function getNotebookStorageDeckId(
+  lang: SlideLang,
+  notebookId: string,
+  chapter: SlideChapterId = 'ch1',
+): string {
+  const base = lang === 'en' ? `${chapter}_en` : chapter;
+  if (!notebookId || notebookId === DEFAULT_NOTEBOOK_ID) {
+    return base;
+  }
+  return `nb_${notebookId}__${base}`;
+}
 
 export function getDefaultNotebookName(isEn = false): string {
   return isEn ? 'Main Notebook' : 'สมุดหลัก';
@@ -46,14 +58,6 @@ export function generateNotebookId(): string {
   const ts = Date.now().toString(36);
   const rand = Math.random().toString(36).slice(2, 6);
   return `s${ts}${rand}`.slice(0, 20);
-}
-
-export function getNotebookStorageDeckId(lang: SlideLang, notebookId: string): string {
-  const base = lang === 'en' ? `${BASE_DECK_ID}_en` : BASE_DECK_ID;
-  if (!notebookId || notebookId === DEFAULT_NOTEBOOK_ID) {
-    return base;
-  }
-  return `nb_${notebookId}__${base}`;
 }
 
 export function sanitizeNotebooksList(raw: unknown, isEn = false): SlideNotebook[] {
@@ -165,8 +169,10 @@ export function saveActiveNotebookId(notebookId: string): void {
 export async function deleteNotebookLocalData(notebookId: string): Promise<void> {
   if (!notebookId || notebookId === DEFAULT_NOTEBOOK_ID) return;
   const deckIds = [
-    getNotebookStorageDeckId('th', notebookId),
-    getNotebookStorageDeckId('en', notebookId),
+    getNotebookStorageDeckId('th', notebookId, 'ch1'),
+    getNotebookStorageDeckId('en', notebookId, 'ch1'),
+    getNotebookStorageDeckId('th', notebookId, 'ch2'),
+    getNotebookStorageDeckId('en', notebookId, 'ch2'),
   ];
   await Promise.all(
     deckIds.flatMap((dId) => [

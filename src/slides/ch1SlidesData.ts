@@ -1,111 +1,26 @@
+export {
+  getLocalizedSlide,
+  type Ch1DashboardTarget,
+  type Ch2DashboardTarget,
+  type DashboardTarget,
+  type SlideChapterId,
+  type SlideCustomLine,
+  type SlideCustomPoint,
+  type SlideCustomVector,
+  type SlideDef,
+  type SlideEmbed3DKind,
+  type SlideExampleCh2Scene3D,
+  type SlideExampleCh2Variant,
+  type SlideExampleItem,
+  type SlideExampleScene3D,
+  type SlideFormulaBlock,
+  type SlideSectionCard,
+} from './slideTypes';
 import type {
-  ArithmeticState,
-  CoordsVecState,
-  CrossTripleState,
-  DotProjState,
-  Lines3DState,
-} from '../types';
-
-export type Ch1DashboardTarget =
-  | { tab: 'coords_vec'; patch?: Partial<CoordsVecState> }
-  | { tab: 'arithmetic'; patch?: Partial<ArithmeticState> }
-  | { tab: 'dot_proj'; patch?: Partial<DotProjState> }
-  | { tab: 'cross_triple'; patch?: Partial<CrossTripleState> }
-  | { tab: 'lines3d'; patch?: Partial<Lines3DState> };
-
-export type SlideEmbed3DKind =
-  | 'plot_point'
-  | 'arithmetic'
-  | 'dir_angles'
-  | 'projection'
-  | 'cross'
-  | 'triple'
-  | 'line3d';
-
-export interface SlideFormulaBlock {
-  label?: string;
-  latex: string;
-  tone?: 'sky' | 'emerald' | 'amber' | 'rose' | 'slate';
-}
-
-export interface SlideSectionCard {
-  heading: string;
-  bullets?: string[];
-  formulas?: SlideFormulaBlock[];
-  formulaCols?: 1 | 2;
-  note?: string;
-}
-
-export interface SlideCustomVector {
-  vec: [number, number, number];
-  origin?: [number, number, number];
-  color: string;
-  label?: string;
-  opacity?: number;
-}
-
-export interface SlideCustomPoint {
-  pos: [number, number, number];
-  color: string;
-  label?: string;
-}
-
-export interface SlideCustomLine {
-  point: [number, number, number];
-  dir: [number, number, number];
-  color: string;
-  label?: string;
-  labelEn?: string;
-}
-
-export interface SlideExampleScene3D {
-  vectors?: SlideCustomVector[];
-  points?: SlideCustomPoint[];
-  lines?: SlideCustomLine[];
-  triangle?: [[number, number, number], [number, number, number], [number, number, number]];
-  showAngle?: boolean;
-  angleLabel?: string;
-  showRightAngle?: boolean;
-  showParallelepiped?: boolean;
-  hintTh?: string;
-  hintEn?: string;
-}
-
-export interface SlideExampleItem {
-  label?: string;
-  labelEn?: string;
-  promptTh: string;
-  promptEn?: string;
-  promptLatex?: string;
-  promptLatexEn?: string;
-  scene3D?: SlideExampleScene3D;
-  isExamDrill?: boolean;
-}
-
-export interface SlideDef {
-  id: number;
-  lecture: 1 | 2;
-  kind: 'cover' | 'concept' | 'example' | 'summary';
-  tagTh: string;
-  tagEn: string;
-  badgeEn?: string;
-  badgeEnPublic?: string;
-  titleTh: string;
-  titleEn: string;
-  tagThPublic?: string;
-  titleThPublic?: string;
-  titleEnPublic?: string;
-  isExamDrill?: boolean;
-  subtitle?: string;
-  subtitleEn?: string;
-  cards?: SlideSectionCard[];
-  cardsEn?: SlideSectionCard[];
-  embed3D?: SlideEmbed3DKind;
-  embedHintTh?: string;
-  embedHintEn?: string;
-  examples?: SlideExampleItem[];
-  writeHeightHint?: 'compact' | 'tall';
-}
+  Ch1DashboardTarget,
+  SlideDef,
+  SlideEmbed3DKind,
+} from './slideTypes';
 
 export const SHOW_EXAM_DRILLS = false;
 
@@ -1850,25 +1765,6 @@ export const CH1_VISIBLE_SLIDES: SlideDef[] = RAW_VISIBLE_SLIDES.map((s) => {
     ],
   };
 });
-
-export function getLocalizedSlide(slide: SlideDef, lang: 'th' | 'en') {
-  const isEn = lang === 'en';
-  return {
-    primaryTag: isEn ? (slide.badgeEn ?? `Lecture ${slide.lecture}`) : slide.tagTh,
-    secondaryTag: slide.tagEn,
-    title: isEn ? slide.titleEn : slide.titleTh,
-    subtitle: isEn ? (slide.subtitleEn ?? '') : (slide.subtitle ?? slide.titleEn),
-    cards: isEn ? (slide.cardsEn ?? slide.cards) : slide.cards,
-    embedHint: isEn ? slide.embedHintEn : slide.embedHintTh,
-    examples: slide.examples?.map((ex) => ({
-      ...ex,
-      displayLabel: isEn ? (ex.labelEn ?? ex.label) : ex.label,
-      displayPrompt: isEn ? (ex.promptEn ?? ex.promptTh) : ex.promptTh,
-      displayLatex: isEn ? (ex.promptLatexEn ?? ex.promptLatex) : ex.promptLatex,
-      displaySceneHint: isEn ? (ex.scene3D?.hintEn ?? ex.scene3D?.hintTh) : ex.scene3D?.hintTh,
-    })),
-  };
-}
 
 export function getConceptDashboardTarget(embed?: SlideEmbed3DKind): Ch1DashboardTarget | null {
   switch (embed) {

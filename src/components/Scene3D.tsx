@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
+import type { MutableRefObject } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type {
   ArithmeticState,
-  AxisName,
   CameraPreset,
   Ch1ModuleTab,
   Ch3ExtremaState,
@@ -26,23 +26,9 @@ import type {
   ViewerSettings,
 } from '../types';
 import { BOX_LIMIT, mathVecToThree, type Vec3 } from '../math/coords';
-import {
-  buildCylinderGeometry,
-  buildPlaneGeometry,
-  buildQuadricGeometry,
-  buildTranslationGeometry,
-  type SurfaceBuildResult,
-} from '../math/surfaceBuilders';
-import { fmtNum } from '../math/latex';
-import {
-  addAxesSet,
-  addPolyline,
-  addQuadPatch,
-  addThickCurve,
-  disposeObject3D,
-  makeTextSprite,
-} from './sceneHelpers';
+import { addAxesSet, disposeObject3D } from './sceneHelpers';
 import { getCh1SceneExtent, renderChapter1Scene } from './sceneCh1';
+import { renderChapter2Scene } from './sceneCh2';
 import { renderChapter3Scene } from './sceneCh3';
 
 interface Scene3DProps {
@@ -67,6 +53,7 @@ interface Scene3DProps {
   traceResult: TraceResult | null;
   settings: ViewerSettings;
   cameraCommand: { preset: CameraPreset; seq: number } | null;
+  captureRef?: MutableRefObject<(() => string | null) | null>;
   onWarningChange?: (warning: { th: string; en: string } | null) => void;
 }
 
@@ -106,6 +93,7 @@ export function Scene3D({
   traceResult,
   settings,
   cameraCommand,
+  captureRef,
   onWarningChange,
 }: Scene3DProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -207,6 +195,41 @@ export function Scene3D({
     };
   }, []);
 
+  useEffect(() => {
+    if (!captureRef) return;
+    const doCapture = (): string | null => {
+      const renderer = rendererRef.current;
+      const scene = sceneRef.current;
+      const camera = cameraRef.current;
+      const controls = controlsRef.current;
+      if (!renderer || !scene || !camera || !controls) return null;
+      try {
+        controls.update();
+        renderer.render(scene, camera);
+        const srcCanvas = renderer.domElement;
+        const srcW = srcCanvas.width || 800;
+        const srcH = srcCanvas.height || 600;
+        const maxW = 680;
+        const scale = srcW > maxW ? maxW / srcW : 1;
+        const outCanvas = document.createElement('canvas');
+        outCanvas.width = Math.max(160, Math.round(srcW * scale));
+        outCanvas.height = Math.max(120, Math.round(srcH * scale));
+        const ctx = outCanvas.getContext('2d');
+        if (!ctx) return srcCanvas.toDataURL('image/jpeg', 0.82);
+        ctx.drawImage(srcCanvas, 0, 0, outCanvas.width, outCanvas.height);
+        return outCanvas.toDataURL('image/jpeg', 0.82);
+      } catch {
+        return null;
+      }
+    };
+    captureRef.current = doCapture;
+    return () => {
+      if (captureRef.current === doCapture) {
+        captureRef.current = null;
+      }
+    };
+  }, [captureRef]);
+
   // Sync background, grid, axes, and auto-rotate settings
   useEffect(() => {
     const scene = sceneRef.current;
@@ -299,52 +322,6 @@ export function Scene3D({
       disposeObject3D(child);
     }
 
-    const renderSurfaceResult = (
-      res: SurfaceBuildResult,
-      options: { isGhost?: boolean } = {},
-    ) => {
-      const { isGhost = false } = options;
-      const mat = isGhost
-        ? new THREE.MeshPhongMaterial({
-            color: settings.darkMode ? 0x818cf8 : 0x6366f1,
-            transparent: true,
-            opacity: 0.16,
-            wireframe: false,
-            depthWrite: false,
-            side: THREE.DoubleSide,
-          })
-        : new THREE.MeshStandardMaterial({
-            vertexColors: true,
-            roughness: 0.45,
-            metalness: 0.08,
-            side: THREE.DoubleSide,
-            wireframe: settings.wireframe,
-            transparent: settings.transparent,
-            opacity: settings.transparent ? 0.58 : 0.94,
-            depthWrite: !settings.transparent,
-          });
-
-      for (const geom of res.geometries) {
-        const mesh = new THREE.Mesh(geom, mat.clone());
-        contentGroup.add(mesh);
-      }
-      mat.dispose();
-
-      if (!settings.wireframe) {
-        const gridColor = isGhost
-          ? settings.darkMode
-            ? 0xa5b4fc
-            : 0x6366f1
-          : settings.darkMode
-            ? 0xe2e8f0
-            : 0x0f172a;
-        const gridOp = isGhost ? 0.3 : 0.16;
-        for (const linePts of res.gridLines) {
-          addPolyline(contentGroup, linePts, gridColor, gridOp, isGhost);
-        }
-      }
-    };
-
     let nextWarning: { th: string; en: string } | null = null;
 
     if (activeChapter === 'ch1') {
@@ -367,260 +344,18 @@ export function Scene3D({
         extrema: ch3Extrema,
         settings,
       });
-    } else if (activeTab === 'planes') {
-      const planeRes = buildPlaneGeometry(planes, BOX_LIMIT);
-      if (planeRes.warning) nextWarning = planeRes.warning;
-
-      if (planes.showRefPlane && planeRes.refPlaneType) {
-        const L = BOX_LIMIT;
-        const corners: [Vec3, Vec3, Vec3, Vec3] =
-          planeRes.refPlaneType === 'x0'
-            ? [
-                [0, -L, -L],
-                [0, L, -L],
-                [0, L, L],
-                [0, -L, L],
-              ]
-            : planeRes.refPlaneType === 'y0'
-              ? [
-                  [-L, 0, -L],
-                  [L, 0, -L],
-                  [L, 0, L],
-                  [-L, 0, L],
-                ]
-              : [
-                  [-L, -L, 0],
-                  [L, -L, 0],
-                  [L, L, 0],
-                  [-L, L, 0],
-                ];
-        addQuadPatch(contentGroup, corners, '#f97316', 0.11, 0.72, true);
-        const refLbl =
-          planeRes.refPlaneType === 'x0'
-            ? 'x = 0 (yz)'
-            : planeRes.refPlaneType === 'y0'
-              ? 'y = 0 (xz)'
-              : 'z = 0 (xy)';
-        const lblPos: Vec3 =
-          planeRes.refPlaneType === 'x0'
-            ? [0, L - 0.8, L - 0.5]
-            : planeRes.refPlaneType === 'y0'
-              ? [L - 0.8, 0, L - 0.5]
-              : [L - 0.8, L - 0.8, 0];
-        const sp = makeTextSprite(
-          refLbl,
-          '#f97316',
-          settings.darkMode ? 'halo-dark' : 'halo',
-          0.48,
-        );
-        sp.position.copy(mathVecToThree(lblPos));
-        contentGroup.add(sp);
-      }
-
-      if (planeRes.geometry) {
-        const mat = new THREE.MeshStandardMaterial({
-          vertexColors: true,
-          roughness: 0.45,
-          metalness: 0.05,
-          side: THREE.DoubleSide,
-          wireframe: settings.wireframe,
-          transparent: true,
-          opacity: settings.transparent ? 0.55 : 0.82,
-          depthWrite: !settings.transparent,
-        });
-        contentGroup.add(new THREE.Mesh(planeRes.geometry, mat));
-        addPolyline(
-          contentGroup,
-          planeRes.boundaryPoints,
-          settings.darkMode ? 0x93c5fd : 0x1d4ed8,
-          0.9,
-        );
-      }
-
-      // Normal vector
-      if (planes.showNormal && planeRes.normalAnchor && planeRes.normalDir) {
-        const anchor = mathVecToThree(planeRes.normalAnchor);
-        const dir = mathVecToThree(planeRes.normalDir).normalize();
-        const arrowLen = 2.0;
-        const arrow = new THREE.ArrowHelper(dir, anchor, arrowLen, 0xf43f5e, 0.35, 0.17);
-        contentGroup.add(arrow);
-        const tip = anchor.clone().addScaledVector(dir, arrowLen + 0.32);
-        const lbl = makeTextSprite(
-          `n = (${fmtNum(planes.a)}, ${fmtNum(planes.b)}, ${fmtNum(planes.c)})`,
-          '#f43f5e',
-          settings.darkMode ? 'rgba(15,23,42,0.8)' : 'rgba(255,255,255,0.9)',
-          0.55,
-        );
-        lbl.position.copy(tip);
-        contentGroup.add(lbl);
-      }
-
-      // Axis intercepts
-      if (planes.showIntercepts) {
-        const { x, y, z } = planeRes.intercepts;
-        const items: Array<{ pt: Vec3; label: string; color: string }> = [];
-        if (x !== null && Math.abs(x) <= BOX_LIMIT + 1.5) {
-          items.push({ pt: [x, 0, 0], label: `(${fmtNum(x)}, 0, 0)`, color: '#ef4444' });
-        }
-        if (y !== null && Math.abs(y) <= BOX_LIMIT + 1.5) {
-          items.push({ pt: [0, y, 0], label: `(0, ${fmtNum(y)}, 0)`, color: '#10b981' });
-        }
-        if (z !== null && Math.abs(z) <= BOX_LIMIT + 1.5) {
-          items.push({ pt: [0, 0, z], label: `(0, 0, ${fmtNum(z)})`, color: '#3b82f6' });
-        }
-        for (const item of items) {
-          const sphere = new THREE.Mesh(
-            new THREE.SphereGeometry(0.13, 18, 18),
-            new THREE.MeshBasicMaterial({ color: item.color }),
-          );
-          sphere.position.copy(mathVecToThree(item.pt));
-          contentGroup.add(sphere);
-
-          const sp = makeTextSprite(
-            item.label,
-            item.color,
-            settings.darkMode ? 'rgba(15,23,42,0.8)' : 'rgba(255,255,255,0.92)',
-            0.48,
-          );
-          sp.position.copy(mathVecToThree(item.pt)).add(new THREE.Vector3(0, 0.38, 0));
-          contentGroup.add(sp);
-        }
-      }
-
-      // Coordinate-plane traces
-      if (planes.showCoordTraces) {
-        for (const tr of planeRes.coordTraces) {
-          for (const seg of tr.segments) {
-            addThickCurve(contentGroup, seg, tr.color, 0.04);
-          }
-        }
-      }
-    } else if (activeTab === 'cylinders') {
-      const cylRes = buildCylinderGeometry(cylinders, BOX_LIMIT);
-      if (cylRes.warning) nextWarning = cylRes.warning;
-      renderSurfaceResult(cylRes);
-
-      if (cylinders.showGeneratingCurve && cylRes.generatingCurve) {
-        for (const branchPts of cylRes.generatingCurve) {
-          addThickCurve(contentGroup, branchPts, '#f59e0b', 0.065);
-        }
-      }
-
-      if (cylinders.showRulings && cylRes.rulingLines) {
-        for (const seg of cylRes.rulingLines) {
-          addPolyline(
-            contentGroup,
-            seg,
-            settings.darkMode ? 0xfda4af : 0xe11d48,
-            0.85,
-            true,
-          );
-        }
-      }
-    } else if (activeTab === 'quadrics') {
-      const quadRes = buildQuadricGeometry(quadrics, { limit: BOX_LIMIT });
-      if (quadRes.warning) nextWarning = quadRes.warning;
-      renderSurfaceResult(quadRes);
-
-      if (quadrics.slicingEnabled) {
-        const k = quadrics.sliceK;
-        const pAxis: AxisName = quadrics.slicePlane;
-        const L = BOX_LIMIT;
-
-        // Slicing plane quad
-        const cornersMath: Vec3[] =
-          pAxis === 'z'
-            ? [
-                [-L, -L, k],
-                [L, -L, k],
-                [L, L, k],
-                [-L, L, k],
-              ]
-            : pAxis === 'y'
-              ? [
-                  [-L, k, -L],
-                  [L, k, -L],
-                  [L, k, L],
-                  [-L, k, L],
-                ]
-              : [
-                  [k, -L, -L],
-                  [k, L, -L],
-                  [k, L, L],
-                  [k, -L, L],
-                ];
-
-        const cThree = cornersMath.map((c) => mathVecToThree(c));
-        const planeGeom = new THREE.BufferGeometry().setFromPoints([
-          cThree[0],
-          cThree[1],
-          cThree[2],
-          cThree[0],
-          cThree[2],
-          cThree[3],
-        ]);
-        planeGeom.computeVertexNormals();
-        const planeMat = new THREE.MeshBasicMaterial({
-          color: 0xf59e0b,
-          transparent: true,
-          opacity: 0.14,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-        });
-        contentGroup.add(new THREE.Mesh(planeGeom, planeMat));
-        addPolyline(
-          contentGroup,
-          [cornersMath[0], cornersMath[1], cornersMath[2], cornersMath[3], cornersMath[0]],
-          '#f59e0b',
-          0.75,
-        );
-
-        // Glowing 3D trace curves & points
-        if (traceResult) {
-          for (const c3 of traceResult.curves3D) {
-            addThickCurve(contentGroup, c3, '#fbbf24', 0.068);
-          }
-          for (const pt3 of traceResult.points3D) {
-            const dot = new THREE.Mesh(
-              new THREE.SphereGeometry(0.16, 20, 20),
-              new THREE.MeshBasicMaterial({ color: '#fbbf24' }),
-            );
-            dot.position.copy(mathVecToThree(pt3));
-            contentGroup.add(dot);
-          }
-        }
-      }
     } else {
-      // Tab 4: Translation of Axes
-      const { shifted, ghost } = buildTranslationGeometry(translation);
-      if (shifted.warning) nextWarning = shifted.warning;
-      if (ghost) renderSurfaceResult(ghost, { isGhost: true });
-      renderSurfaceResult(shifted);
-
-      const oPrime: Vec3 = [translation.x0, translation.y0, translation.z0];
-      if (translation.showShiftedAxes) {
-        addAxesSet(contentGroup, oPrime, 3.4, 2.2, true, settings.darkMode);
-        const sphere = new THREE.Mesh(
-          new THREE.SphereGeometry(0.14, 20, 20),
-          new THREE.MeshBasicMaterial({ color: '#f97316' }),
-        );
-        sphere.position.copy(mathVecToThree(oPrime));
-        contentGroup.add(sphere);
-
-        const lbl = makeTextSprite(
-          `O'(${fmtNum(translation.x0)}, ${fmtNum(translation.y0)}, ${fmtNum(translation.z0)})`,
-          '#f97316',
-          settings.darkMode ? 'rgba(15,23,42,0.85)' : 'rgba(255,255,255,0.92)',
-          0.52,
-        );
-        lbl.position.copy(mathVecToThree(oPrime)).add(new THREE.Vector3(0.45, 0.45, 0));
-        contentGroup.add(lbl);
-
-        // Dashed displacement vector from (0,0,0) to (x0,y0,z0)
-        if (Math.hypot(oPrime[0], oPrime[1], oPrime[2]) > 0.1) {
-          addPolyline(contentGroup, [[0, 0, 0], oPrime], '#f97316', 0.8, true);
-        }
-      }
+      nextWarning = renderChapter2Scene(contentGroup, {
+        activeTab,
+        planes,
+        cylinders,
+        quadrics,
+        translation,
+        traceResult,
+        darkMode: settings.darkMode,
+        wireframe: settings.wireframe,
+        transparent: settings.transparent,
+      });
     }
 
     onWarningChange?.(nextWarning);

@@ -126,8 +126,10 @@ export async function deleteNotebookCloudDecks(uid: string, notebookId: string):
   if (!services) return;
   const { db } = services;
   const deckIds = [
-    getNotebookStorageDeckId('th', notebookId),
-    getNotebookStorageDeckId('en', notebookId),
+    getNotebookStorageDeckId('th', notebookId, 'ch1'),
+    getNotebookStorageDeckId('en', notebookId, 'ch1'),
+    getNotebookStorageDeckId('th', notebookId, 'ch2'),
+    getNotebookStorageDeckId('en', notebookId, 'ch2'),
   ];
   for (const deckId of deckIds) {
     const slidesSnap = await getDocs(collection(db, 'users', uid, 'decks', deckId, 'slides'));

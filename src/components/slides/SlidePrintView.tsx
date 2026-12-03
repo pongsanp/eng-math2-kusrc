@@ -1,5 +1,12 @@
-import type { SlideDef, SlideEmbed3DKind, SlideExampleScene3D } from '../../slides/ch1SlidesData';
-import { CH1_VISIBLE_SLIDES, getLocalizedSlide } from '../../slides/ch1SlidesData';
+import {
+  CH1_VISIBLE_SLIDES,
+  getLocalizedSlide,
+  type SlideChapterId,
+  type SlideDef,
+  type SlideEmbed3DKind,
+  type SlideExampleScene3D,
+} from '../../slides/ch1SlidesData';
+import { CH2_VISIBLE_SLIDES } from '../../slides/ch2SlidesData';
 import {
   buildOrderedDeckEntries,
   type BlankPaperStyle,
@@ -13,6 +20,7 @@ import { KaTeX } from '../KaTeX';
 import { RichMathText } from './RichMathText';
 
 interface SlidePrintViewProps {
+  chapter?: SlideChapterId;
   includeInk: boolean;
   inkImagesBySlide: Record<number, RenderedInkExport>;
   snippetsBySlide?: Record<number, SlideSnippet[]>;
@@ -39,15 +47,24 @@ function renderPrintSnippets(snippets?: SlideSnippet[]) {
         width: `${snip.w * 100}%`,
       }}
       className={`absolute z-[15] rounded-xl border px-3 py-2 shadow-sm pointer-events-none ${
-        snip.kind === 'formula'
-          ? getPrintSnippetToneClass(snip.tone)
-          : snip.kind === 'prompt'
-            ? 'bg-sky-50 border-sky-300 text-slate-900'
-            : 'bg-slate-50 border-slate-300 text-slate-900'
+        snip.kind === 'image'
+          ? 'bg-white border-violet-300 text-slate-900'
+          : snip.kind === 'formula'
+            ? getPrintSnippetToneClass(snip.tone)
+            : snip.kind === 'prompt'
+              ? 'bg-sky-50 border-sky-300 text-slate-900'
+              : 'bg-slate-50 border-slate-300 text-slate-900'
       }`}
     >
       {snip.label && (
         <div className="text-[11px] font-bold opacity-75 mb-0.5">{snip.label}</div>
+      )}
+      {snip.kind === 'image' && snip.imageDataUrl && (
+        <img
+          src={snip.imageDataUrl}
+          alt={snip.label ?? 'Captured 3D view'}
+          className="w-full h-auto rounded-lg border border-slate-200 object-contain my-1"
+        />
       )}
       {snip.latex && (
         <div className="text-[18px] leading-normal overflow-hidden">
@@ -324,6 +341,95 @@ function StaticDiagramSVG({ kind, lang = 'th' }: { kind: SlideEmbed3DKind; lang?
             </SvgHaloText>
             <SvgHaloText x={170} y={46} fill="#b45309" fontSize={10}>
               P(t)
+            </SvgHaloText>
+          </g>
+        )}
+
+        {kind === 'ch2_planes' && (
+          <g>
+            <polygon
+              points="72,135 162,115 100,48"
+              fill="rgba(59,130,246,0.22)"
+              stroke="#2563eb"
+              strokeWidth="2"
+            />
+            {renderSvgArrow([112, 99], [148, 72], '#e11d48', 'ch2-n', {
+              strokeWidth: 2.2,
+              label: 'n',
+              bounds: axBounds,
+            })}
+          </g>
+        )}
+
+        {(kind === 'ch2_quadric_gallery' || kind === 'ch2_ellipsoid') && (
+          <g>
+            <ellipse cx="100" cy="115" rx="54" ry="30" fill="rgba(14,165,233,0.14)" stroke="#0284c7" strokeWidth="2" />
+            <ellipse cx="100" cy="115" rx="54" ry="12" fill="none" stroke="#dc2626" strokeWidth="1.5" />
+            <ellipse cx="100" cy="115" rx="22" ry="30" fill="none" stroke="#dc2626" strokeWidth="1.5" strokeDasharray="3 2" />
+          </g>
+        )}
+
+        {kind === 'ch2_hyperboloid1' && (
+          <g>
+            <ellipse cx="100" cy="52" rx="44" ry="11" fill="none" stroke="#0284c7" strokeWidth="1.8" />
+            <ellipse cx="100" cy="115" rx="26" ry="8" fill="rgba(245,158,11,0.18)" stroke="#d97706" strokeWidth="1.8" />
+            <ellipse cx="100" cy="166" rx="44" ry="11" fill="none" stroke="#0284c7" strokeWidth="1.8" />
+            <path d="M56,52 Q86,115 56,166" fill="none" stroke="#dc2626" strokeWidth="1.8" />
+            <path d="M144,52 Q114,115 144,166" fill="none" stroke="#dc2626" strokeWidth="1.8" />
+          </g>
+        )}
+
+        {kind === 'ch2_hyperboloid2' && (
+          <g>
+            <path d="M62,48 Q100,98 138,48" fill="rgba(14,165,233,0.14)" stroke="#dc2626" strokeWidth="2" />
+            <ellipse cx="100" cy="48" rx="38" ry="10" fill="none" stroke="#0284c7" strokeWidth="1.6" />
+            <path d="M62,166 Q100,126 138,166" fill="rgba(14,165,233,0.14)" stroke="#dc2626" strokeWidth="2" />
+            <ellipse cx="100" cy="166" rx="38" ry="10" fill="none" stroke="#0284c7" strokeWidth="1.6" />
+          </g>
+        )}
+
+        {kind === 'ch2_cone' && (
+          <g>
+            <ellipse cx="100" cy="48" rx="42" ry="11" fill="none" stroke="#0284c7" strokeWidth="1.8" />
+            <ellipse cx="100" cy="166" rx="42" ry="11" fill="none" stroke="#0284c7" strokeWidth="1.8" />
+            <line x1="58" y1="48" x2="142" y2="166" stroke="#dc2626" strokeWidth="1.8" />
+            <line x1="142" y1="48" x2="58" y2="166" stroke="#dc2626" strokeWidth="1.8" />
+            <circle cx="100" cy="107" r="3.5" fill="#f59e0b" />
+          </g>
+        )}
+
+        {kind === 'ch2_paraboloid' && (
+          <g>
+            <path d="M60,56 Q100,165 140,56" fill="rgba(14,165,233,0.15)" stroke="#dc2626" strokeWidth="2" />
+            <ellipse cx="100" cy="56" rx="40" ry="11" fill="none" stroke="#0284c7" strokeWidth="1.8" />
+            <circle cx="100" cy="111" r="3.5" fill="#f59e0b" />
+          </g>
+        )}
+
+        {kind === 'ch2_saddle' && (
+          <g>
+            <path d="M52,85 Q100,138 148,85" fill="none" stroke="#0284c7" strokeWidth="2.2" />
+            <path d="M68,142 Q100,90 132,142" fill="none" stroke="#dc2626" strokeWidth="2.2" />
+            <circle cx="100" cy="115" r="3.5" fill="#f59e0b" />
+          </g>
+        )}
+
+        {kind === 'ch2_cylinder' && (
+          <g>
+            <ellipse cx="100" cy="54" rx="34" ry="11" fill="rgba(16,185,129,0.14)" stroke="#059669" strokeWidth="1.8" />
+            <ellipse cx="100" cy="154" rx="34" ry="11" fill="none" stroke="#059669" strokeWidth="1.8" />
+            <line x1="66" y1="54" x2="66" y2="154" stroke="#059669" strokeWidth="1.8" />
+            <line x1="134" y1="54" x2="134" y2="154" stroke="#059669" strokeWidth="1.8" />
+          </g>
+        )}
+
+        {kind === 'ch2_translation' && (
+          <g>
+            <line x1="100" y1="115" x2="155" y2="75" stroke="#f97316" strokeWidth="1.5" strokeDasharray="3 2" />
+            <circle cx="155" cy="75" r="3.5" fill="#ea580c" />
+            <ellipse cx="155" cy="75" rx="28" ry="18" fill="rgba(249,115,22,0.14)" stroke="#ea580c" strokeWidth="1.8" />
+            <SvgHaloText x={165} y={50} fill="#c2410c" fontSize={10}>
+              O′(h,k,l)
             </SvgHaloText>
           </g>
         )}
@@ -696,7 +802,7 @@ function renderPrintSlide(
                     </div>
                   )}
 
-                  {ex.scene3D ? (
+                  {ex.scene3D || ex.sceneCh2 ? (
                     <div className="flex-1 min-h-0 mt-2.5 grid grid-cols-12 gap-3">
                       <div
                         className="col-span-8 h-full rounded-xl border border-dashed border-slate-300 bg-white"
@@ -706,7 +812,23 @@ function renderPrintSlide(
                         }}
                       />
                       <div className="col-span-4 min-h-0">
-                        <ExampleSceneSVG scene={ex.scene3D} lang={lang} />
+                        {ex.scene3D ? (
+                          <ExampleSceneSVG scene={ex.scene3D} lang={lang} />
+                        ) : (
+                          <div className="h-full flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50 p-2">
+                            <svg viewBox="0 0 240 190" className="w-full flex-1 min-h-0">
+                              <line x1="115" y1="108" x2="155" y2="78" stroke="#cbd5e1" strokeWidth="1" strokeDasharray="2 2" />
+                              <line x1="115" y1="108" x2="35" y2="108" stroke="#cbd5e1" strokeWidth="1" strokeDasharray="2 2" />
+                              <line x1="115" y1="108" x2="115" y2="178" stroke="#cbd5e1" strokeWidth="1" strokeDasharray="2 2" />
+                              {renderSvgArrow([115, 108], [58, 152], '#ef4444', 'ch2-blank-x', { strokeWidth: 1.5, label: 'x', labelAtTip: true, labelDist: 10 })}
+                              {renderSvgArrow([115, 108], [210, 108], '#10b981', 'ch2-blank-y', { strokeWidth: 1.5, label: 'y', labelAtTip: true, labelDist: 10 })}
+                              {renderSvgArrow([115, 108], [115, 22], '#3b82f6', 'ch2-blank-z', { strokeWidth: 1.5, label: 'z', labelAtTip: true, labelDist: 10 })}
+                            </svg>
+                            <div className="text-[10px] text-slate-500 text-center">
+                              {isEn ? 'Sketch axes & surface here' : 'พื้นที่สเก็ตช์แกนและพื้นผิว 3 มิติ'}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </div>
                   ) : (
@@ -737,7 +859,7 @@ function renderPrintSlide(
                     key={cIdx}
                     className={`rounded-2xl border border-slate-200 bg-slate-50/60 ${
                       slide.kind === 'summary'
-                        ? 'p-3.5 space-y-1.5 flex flex-col justify-between'
+                        ? 'p-3.5 space-y-2.5 flex flex-col justify-start'
                         : 'p-4 space-y-2'
                     }`}
                   >
@@ -930,6 +1052,7 @@ function renderPrintBlankPage(
 }
 
 export function SlidePrintView({
+  chapter = 'ch1',
   includeInk,
   inkImagesBySlide,
   snippetsBySlide = {},
@@ -938,7 +1061,8 @@ export function SlidePrintView({
   lang = 'th',
 }: SlidePrintViewProps) {
   const isEn = lang === 'en';
-  const orderedAll = buildOrderedDeckEntries(CH1_VISIBLE_SLIDES, customPages);
+  const baseSlides = chapter === 'ch2' ? CH2_VISIBLE_SLIDES : CH1_VISIBLE_SLIDES;
+  const orderedAll = buildOrderedDeckEntries(baseSlides, customPages);
   const entriesToPrint =
     printScope === 'lec1'
       ? orderedAll.filter((e) => e.lecture === 1)

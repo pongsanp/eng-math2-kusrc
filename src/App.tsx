@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   ArrowUpRight,
   Box,
+  Camera,
   ChevronDown,
   ChevronUp,
   Compass,
@@ -31,6 +32,7 @@ import {
   Sun,
   Target,
   TrendingUp,
+  X,
 } from 'lucide-react';
 import type {
   ArithmeticState,
@@ -112,10 +114,13 @@ import { GradientDirPanel } from './components/panels/ch3/GradientDirPanel';
 import { ExtremaPanel } from './components/panels/ch3/ExtremaPanel';
 import { SlidesDeck } from './components/slides/SlidesDeck';
 import { DashboardLaserOverlay } from './components/DashboardLaserOverlay';
-import type { Ch1DashboardTarget } from './slides/ch1SlidesData';
+import type { DashboardTarget, SlideChapterId } from './slides/slideTypes';
 import {
+  loadCaptured3DSnapshot,
   persistSlideLang,
   resolveInitialSlideLang,
+  saveCaptured3DSnapshot,
+  type Captured3DSnapshot,
   type LaserStyle,
   type SlideLang,
 } from './slides/inkUtils';
@@ -167,6 +172,15 @@ export default function App() {
       // Ignore URL parse error
     }
     return 'dashboard';
+  });
+  const [slideChapter, setSlideChapter] = useState<SlideChapterId>(() => {
+    try {
+      const ch = new URLSearchParams(window.location.search).get('ch')?.toLowerCase();
+      if (ch === '2' || ch === 'ch2') return 'ch2';
+    } catch {
+      // Ignore URL parse error
+    }
+    return 'ch1';
   });
   const [slideLang, setSlideLang] = useState<SlideLang>(() => resolveInitialSlideLang());
   const handleChangeSlideLang = useCallback((nextLang: SlideLang) => {
@@ -701,6 +715,27 @@ export default function App() {
   const [bannerCollapsed, setBannerCollapsed] = useState(false);
   const [bannerPos, setBannerPos] = useState<{ x: number; y: number } | null>(null);
   const sceneMainRef = useRef<HTMLElement | null>(null);
+  const sceneCaptureRef = useRef<(() => string | null) | null>(null);
+  const [capturedSnapshot, setCapturedSnapshot] = useState<Captured3DSnapshot | null>(() =>
+    loadCaptured3DSnapshot(),
+  );
+  const [captureBannerOpen, setCaptureBannerOpen] = useState(false);
+  const handleCapture3DView = useCallback(() => {
+    const dataUrl = sceneCaptureRef.current?.();
+    if (!dataUrl) return;
+    const snap: Captured3DSnapshot = {
+      id: `snap3d_${Date.now().toString(36)}`,
+      dataUrl,
+      label: bannerContent.titleTh,
+      labelEn: bannerContent.titleEn,
+      latex: bannerContent.latex,
+      chapter: activeChapter,
+      capturedAt: Date.now(),
+    };
+    saveCaptured3DSnapshot(snap);
+    setCapturedSnapshot(snap);
+    setCaptureBannerOpen(true);
+  }, [activeChapter, bannerContent]);
   const bannerBoxRef = useRef<HTMLDivElement | null>(null);
   const bannerDragRef = useRef<{
     pointerId: number;
@@ -756,7 +791,34 @@ export default function App() {
     return () => ro.disconnect();
   }, [appView, bannerCollapsed, bannerPos, clampBannerPos]);
 
-  const handleOpenDashboardTarget = useCallback((target: Ch1DashboardTarget) => {
+  const handleOpenDashboardTarget = useCallback((target: DashboardTarget) => {
+    if (
+      target.tab === 'planes' ||
+      target.tab === 'cylinders' ||
+      target.tab === 'quadrics' ||
+      target.tab === 'translation'
+    ) {
+      setActiveChapter('ch2');
+      setActiveTab(target.tab);
+      if (target.tab === 'planes' && target.patch) {
+        setPlanes((prev) => ({ ...prev, ...target.patch }));
+      } else if (target.tab === 'cylinders' && target.patch) {
+        setCylinders((prev) => ({
+          ...prev,
+          quizMode: false,
+          isAnimatingExtrusion: false,
+          ...target.patch,
+        }));
+      } else if (target.tab === 'quadrics' && target.patch) {
+        setQuadrics((prev) => ({ ...prev, quizMode: false, ...target.patch }));
+      } else if (target.tab === 'translation' && target.patch) {
+        setTranslation((prev) => ({ ...prev, quizMode: false, ...target.patch }));
+      }
+      setDashboardLaser(false);
+      setAppView('dashboard');
+      return;
+    }
+
     setActiveChapter('ch1');
     setCh1Tab(target.tab);
     if (target.tab === 'coords_vec' && target.patch) {
@@ -791,9 +853,14 @@ export default function App() {
   if (appView === 'slides') {
     return (
       <SlidesDeck
+        chapter={slideChapter}
+        onChangeChapter={setSlideChapter}
         lang={slideLang}
         onChangeLang={handleChangeSlideLang}
-        onBackToDashboard={() => setAppView('dashboard')}
+        onBackToDashboard={() => {
+          setActiveChapter(slideChapter === 'ch2' ? 'ch2' : 'ch1');
+          setAppView('dashboard');
+        }}
         onOpenDashboardTarget={handleOpenDashboardTarget}
       />
     );
@@ -997,19 +1064,36 @@ export default function App() {
             <span>{isEn ? 'Laser' : 'เลเซอร์'}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setAppView('slides')}
-            title={
-              isEn
-                ? 'Open Chapter 1 lecture slides (3D + Annotation + PDF Export)'
-                : 'เปิดสไลด์การสอนบทที่ 1 (พร้อม 3D, เขียนบน iPad และ Export PDF)'
-            }
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition"
-          >
-            <Presentation className="w-3.5 h-3.5" />
-            <span>{isEn ? 'Ch. 1 Slides' : 'สไลด์บท 1'}</span>
-          </button>
+          {(activeChapter === 'ch1' || activeChapter === 'ch2') && (
+            <button
+              type="button"
+              onClick={() => {
+                setSlideChapter(activeChapter === 'ch2' ? 'ch2' : 'ch1');
+                setAppView('slides');
+              }}
+              title={
+                activeChapter === 'ch2'
+                  ? isEn
+                    ? 'Open Chapter 2 lecture slides (3D Surfaces + Annotation + PDF Export)'
+                    : 'เปิดสไลด์การสอนบทที่ 2 (พื้นผิว 3D + เขียนบน iPad และ Export PDF)'
+                  : isEn
+                    ? 'Open Chapter 1 lecture slides (3D + Annotation + PDF Export)'
+                    : 'เปิดสไลด์การสอนบทที่ 1 (พร้อม 3D, เขียนบน iPad และ Export PDF)'
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition"
+            >
+              <Presentation className="w-3.5 h-3.5" />
+              <span>
+                {activeChapter === 'ch2'
+                  ? isEn
+                    ? 'Ch. 2 Slides'
+                    : 'สไลด์บท 2'
+                  : isEn
+                    ? 'Ch. 1 Slides'
+                    : 'สไลด์บท 1'}
+              </span>
+            </button>
+          )}
 
           <CloudSyncButton isEn={isEn} />
 
@@ -1152,6 +1236,7 @@ export default function App() {
             traceResult={traceResult}
             settings={settings}
             cameraCommand={cameraCommand}
+            captureRef={sceneCaptureRef}
             onWarningChange={setSceneWarning}
           />
 
@@ -1446,8 +1531,60 @@ export default function App() {
                 <RotateCw className={`w-3.5 h-3.5 ${settings.autoRotate ? 'animate-spin' : ''}`} />
                 <span className="hidden md:inline">{isEn ? 'Rotate' : 'หมุน'}</span>
               </button>
+
+              <button
+                type="button"
+                onClick={handleCapture3DView}
+                title={
+                  isEn
+                    ? 'Capture current 3D camera angle to paste into slide notes'
+                    : 'แคปภาพมุมกล้อง 3D ปัจจุบัน เพื่อนำไปวางลงในหน้าจดโน้ตของสไลด์'
+                }
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white font-semibold shadow-xs transition"
+              >
+                <Camera className="w-3.5 h-3.5" />
+                <span>{isEn ? 'Capture 3D' : 'แคปภาพ 3D'}</span>
+              </button>
             </div>
           </div>
+
+          {captureBannerOpen && capturedSnapshot && (
+            <div className="absolute bottom-16 left-3 z-30 flex items-center gap-2.5 rounded-2xl border border-violet-300 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-xl p-2 text-xs max-w-[min(calc(100%-1.5rem),26rem)]">
+              <img
+                src={capturedSnapshot.dataUrl}
+                alt={isEn ? 'Captured 3D snapshot' : 'ภาพ 3 มิติที่แคปไว้'}
+                className="w-16 h-12 object-cover rounded-lg border border-slate-200 dark:border-slate-700 shrink-0"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="font-bold text-violet-800 dark:text-violet-300 truncate">
+                  {isEn ? '3D Snapshot Captured!' : 'แคปภาพ 3D แล้ว!'}
+                </div>
+                <div className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
+                  {isEn ? (capturedSnapshot.labelEn ?? capturedSnapshot.label) : capturedSnapshot.label}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const targetCh = activeChapter === 'ch2' ? 'ch2' : 'ch1';
+                  setSlideChapter(targetCh);
+                  setCaptureBannerOpen(false);
+                  setAppView('slides');
+                }}
+                className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold shadow-xs transition"
+              >
+                <span>{isEn ? 'Go to Notes' : 'ไปวางในโน้ต'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setCaptureBannerOpen(false)}
+                aria-label={isEn ? 'Dismiss' : 'ปิด'}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
 
           <DashboardLaserOverlay
             active={dashboardLaser}

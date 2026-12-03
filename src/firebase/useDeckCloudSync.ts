@@ -325,9 +325,14 @@ export function useDeckCloudSync({
         },
         onRemoteSlideChange: (slideId, strokes, snippets) => {
           if (dirtySlidesRef.current.has(slideId)) return;
+          const localImageSnippets = (snippetsRef.current[slideId] ?? []).filter(
+            (s) => s.kind === 'image',
+          );
+          const mergedSnippets =
+            localImageSnippets.length > 0 ? [...snippets, ...localImageSnippets] : snippets;
           void saveSlideInk(deckId, slideId, strokes, legacyInkKey);
-          void saveSlideSnippets(deckId, slideId, snippets);
-          callbacksRef.current.onApplyRemoteSlide(slideId, strokes, snippets);
+          void saveSlideSnippets(deckId, slideId, mergedSnippets);
+          callbacksRef.current.onApplyRemoteSlide(slideId, strokes, mergedSnippets);
           setLastSyncedAt(Date.now());
           setSyncState('synced');
         },

@@ -189,6 +189,12 @@ function deserializeSnippetsList(rawList: unknown): SlideSnippet[] {
   );
 }
 
+// Cloud Firestore rules permit ['formula', 'card', 'prompt']; local image snapshots remain safely in IndexedDB.
+function serializeSnippetsForCloud(snippets?: SlideSnippet[]): SlideSnippet[] {
+  if (!Array.isArray(snippets) || snippets.length === 0) return [];
+  return snippets.filter((s) => s.kind !== 'image' && !s.imageDataUrl);
+}
+
 function sanitizeCloudCustomPages(rawList: unknown): CustomBlankPage[] {
   if (!Array.isArray(rawList)) return [];
   const seen = new Set<number>();
@@ -405,7 +411,7 @@ export async function pushEntireDeckToCloud(
       } else if (op.kind === 'setSlide') {
         const slideRef = doc(db, 'users', uid, 'decks', deckId, 'slides', String(op.slideId));
         const strokes = (data.strokesBySlide[op.slideId] ?? []).map(serializeStrokeForCloud);
-        const snippets = data.snippetsBySlide[op.slideId] ?? [];
+        const snippets = serializeSnippetsForCloud(data.snippetsBySlide[op.slideId]);
         batch.set(
           slideRef,
           stripUndefinedDeep({
@@ -469,7 +475,7 @@ export async function pushDeckDeltaToCloud(
   for (const slideId of params.dirtySlideIds) {
     const slideRef = doc(db, 'users', uid, 'decks', deckId, 'slides', String(slideId));
     const strokes = (params.strokesBySlide[slideId] ?? []).map(serializeStrokeForCloud);
-    const snippets = params.snippetsBySlide[slideId] ?? [];
+    const snippets = serializeSnippetsForCloud(params.snippetsBySlide[slideId]);
     batch.set(
       slideRef,
       stripUndefinedDeep({

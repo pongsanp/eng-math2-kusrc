@@ -48,21 +48,21 @@ export const CYLINDER_INFO: Record<
   { name: BilingualLabel; desc: BilingualLabel }
 > = {
   elliptic: {
-    name: { th: 'ทรงกระบอกวงรี / วงกลม', en: 'Elliptic / Circular Cylinder' },
+    name: { th: 'ทรงกระบอกเชิงวงรี / วงกลม', en: 'Elliptic / Circular Cylinder' },
     desc: {
       th: 'เส้นโค้งฐานเป็นวงรี (หรือวงกลมเมื่อ a = b) ยืดขนานแกนที่ตัวแปรหายไป',
       en: 'Elliptic base curve (circle if a = b) extruded parallel to the missing axis',
     },
   },
   parabolic: {
-    name: { th: 'ทรงกระบอกพาราโบลา', en: 'Parabolic Cylinder' },
+    name: { th: 'ทรงกระบอกเชิงพาราโบลา', en: 'Parabolic Cylinder' },
     desc: {
       th: 'รางพาราโบลาเกิดจากการเลื่อนพาราโบลาขนานไปตามแกนที่หายไป',
       en: 'Parabolic trough swept along the missing variable axis',
     },
   },
   hyperbolic: {
-    name: { th: 'ทรงกระบอกไฮเพอร์โบลา', en: 'Hyperbolic Cylinder' },
+    name: { th: 'ทรงกระบอกเชิงไฮเพอร์โบลา', en: 'Hyperbolic Cylinder' },
     desc: {
       th: 'ผิว 2 แผ่นแยกจากกัน เกิดจากเส้นโค้งไฮเพอร์โบลายืดตามแกนที่หายไป',
       en: 'Two separate sheets extruded from a hyperbolic base curve',
@@ -123,28 +123,28 @@ export const QUADRIC_INFO: Record<
     },
   },
   elliptic_paraboloid: {
-    name: { th: 'พาราโบลอยด์เชิงวงรี', en: 'Elliptic Paraboloid' },
+    name: { th: 'พาราโบลาเชิงวงรี (Elliptic Paraboloid)', en: 'Elliptic Paraboloid' },
     summary: {
       th: 'รูปถ้วยหงายตามแกนสมมาตร; รอยตัดขวางเป็นวงรี รอยตัดตามแกนเป็นพาราโบลา',
       en: 'Bowl opening along symmetry axis; elliptical cross-sections, parabolic axial traces',
     },
   },
   hyperbolic_paraboloid: {
-    name: { th: 'พาราโบลอยด์เชิงไฮเพอร์โบลา (อานม้า)', en: 'Hyperbolic Paraboloid (Saddle)' },
+    name: { th: 'ทรงพาราโบลาเชิงไฮเพอร์โบลา (รูปอานม้า)', en: 'Hyperbolic Paraboloid (Saddle)' },
     summary: {
       th: 'รูปทรงอานม้า (จุดอานม้าที่ (0,0,0)); รอยตัดขวางเป็นไฮเพอร์โบลาและเส้นตรงตัดกัน',
       en: 'Classic saddle shape; cross-sections give hyperbolas and two intersecting lines at k=0',
     },
   },
   hyperboloid_1: {
-    name: { th: 'ไฮเพอร์โบลอยด์ชนิด 1 ชิ้น', en: 'Hyperboloid of One Sheet' },
+    name: { th: 'ไฮเพอร์โบลาเชิงวงรีหนึ่งชิ้น', en: 'Hyperboloid of One Sheet' },
     summary: {
       th: 'รูปทรงหอคอยหล่อเย็นต่อเนื่องเป็นชิ้นเดียว มีสัมประสิทธิ์ลบ 1 ตัว',
       en: 'Connected cooling-tower shape; one negative squared term, two positive',
     },
   },
   hyperboloid_2: {
-    name: { th: 'ไฮเพอร์โบลอยด์ชนิด 2 ชิ้น', en: 'Hyperboloid of Two Sheets' },
+    name: { th: 'ไฮเพอร์โบลาเชิงวงรีสองชิ้น', en: 'Hyperboloid of Two Sheets' },
     summary: {
       th: 'สองถ้วยแยกจากกันตามแกนสมมาตร มีสัมประสิทธิ์ลบ 2 ตัว (ไม่มีรอยตัดช่วง |k| < c)',
       en: 'Two separated bowls along symmetry axis; gap with no trace for |k| < c',
@@ -204,11 +204,11 @@ export const QUADRIC_PRESETS: Array<PresetItem<QuadricsState>> = [
 
 export const TRANSLATION_SURFACE_NAMES: Record<TranslatedSurfaceType, BilingualLabel> = {
   ellipsoid: { th: 'ทรงรี (Ellipsoid)', en: 'Ellipsoid' },
-  elliptic_paraboloid: { th: 'พาราโบลอยด์เชิงวงรี', en: 'Elliptic Paraboloid' },
+  elliptic_paraboloid: { th: 'พาราโบลาเชิงวงรี', en: 'Elliptic Paraboloid' },
   cone: { th: 'กรวยเชิงวงรี (Cone)', en: 'Elliptic Cone' },
-  hyperboloid_1: { th: 'ไฮเพอร์โบลอยด์ 1 ชิ้น', en: 'Hyperboloid (1-Sheet)' },
-  hyperboloid_2: { th: 'ไฮเพอร์โบลอยด์ 2 ชิ้น', en: 'Hyperboloid (2-Sheet)' },
-  elliptic_cylinder: { th: 'ทรงกระบอกวงรี', en: 'Elliptic Cylinder' },
+  hyperboloid_1: { th: 'ไฮเพอร์โบลาเชิงวงรีหนึ่งชิ้น', en: 'Hyperboloid (1-Sheet)' },
+  hyperboloid_2: { th: 'ไฮเพอร์โบลาเชิงวงรีสองชิ้น', en: 'Hyperboloid (2-Sheet)' },
+  elliptic_cylinder: { th: 'ทรงกระบอกเชิงวงรี', en: 'Elliptic Cylinder' },
 };
 
 export const TRANSLATION_PRESETS: Array<PresetItem<TranslationState>> = [
