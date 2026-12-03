@@ -14,6 +14,22 @@ export const FEEDBACK_FORM_URL = 'https://forms.gle/gQ9Q1VhH7vVFUwBh9';
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: '1.7.8',
+    date: '2026-12-03',
+    titleTh: 'แก้เส้นตรงติดง่ายขึ้น, แก้ลายมือเลื่อนตอนซูม/เปลี่ยนหน้า & หมุน 3D ระหว่างใช้เลเซอร์',
+    titleEn: 'Snappier Straight Lines, Zero Ink Shift Across Slides & 3D Rotation in Laser Mode',
+    highlightsTh: [
+      'ปรับเส้นตรงให้ติดเสถียรขึ้นทั้งในโหมดรูปทรงอัตโนมัติและโหมดเส้นตรง (ลดเวลาค้างเป็น 240 ms, ยกเร็ว 135 ms, รองรับเส้นสั้นขณะซูม 18 px, และกันมือสั่น 28 px)',
+      'แก้ปัญหาขยายหน้าสไลด์แล้วเขียนพอกลับหน้าเดิมลายมือเลื่อน: ปรับเลเยอร์ผ้าใบให้คลุมความสูงจริงของสไลด์ที่เลื่อนได้เต็มพื้นที่ และซิงค์ความสูงหัวสไลด์ทันทีแบบ useLayoutEffect',
+      'รองรับการใช้มือหมุน/ซูมกราฟ 3D ในสไลด์ได้ทันทีขณะเปิดโหมดเลเซอร์ (ในโหมดเฉพาะปากกา: ใช้นิ้วหมุน 3D ได้อิสระ และใช้ Apple Pencil ชี้เลเซอร์ทับบนกราฟ 3D ได้พร้อมกัน)',
+    ],
+    highlightsEn: [
+      'Improved straight-line hold-to-snap reliability in both Smart and Line modes (240 ms hold, 135 ms early-lift, 18 px zoomed short lines, and 28 px stylus tremor tolerance).',
+      'Fixed ink position shifting after zooming/scrolling and switching slides by expanding the canvas wrapper to full scrollable content height and measuring slide header height synchronously via useLayoutEffect.',
+      'Enabled hand/finger 3D model rotation and pinch-zoom inside slides while Laser mode is active (in Pencil Only mode, finger rotates 3D while Apple Pencil points the laser right over the 3D scene).',
+    ],
+  },
+  {
     version: '1.7.7',
     date: '2026-12-02',
     titleTh: 'ปรับการลากค้างแปลงเป็นเส้นตรงให้ติดเสถียรทุกเส้น',

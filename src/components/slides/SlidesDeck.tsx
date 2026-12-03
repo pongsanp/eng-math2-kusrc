@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type {
   PointerEvent as ReactPointerEvent,
   TouchEvent as ReactTouchEvent,
@@ -785,17 +785,16 @@ function SlidesDeckInner({
     return () => ro.disconnect();
   }, [clampPan, compactBars, overviewOpen]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const hdr = slideHeaderRef.current;
     if (!hdr) return;
     const syncHdr = () => {
       setSlideHeaderHeight(hdr.offsetHeight);
     };
-    const rafId = window.requestAnimationFrame(syncHdr);
+    syncHdr();
     const ro = new ResizeObserver(syncHdr);
     ro.observe(hdr);
     return () => {
-      window.cancelAnimationFrame(rafId);
       ro.disconnect();
     };
   }, [safeSlideIdx, textScale, lang, activeEntry.kind]);
@@ -3874,7 +3873,7 @@ function SlidesDeckInner({
                   drawEnabled ? 'select-none' : 'select-text'
                 }`}
               >
-                <div className="relative flex-1 flex flex-col">
+                <div className="relative min-h-full shrink-0 flex flex-col">
               {/* Slide Header (Built-in vs Blank Note Page) */}
               {activeEntry.kind === 'blank' ? (
                 <div
@@ -3973,7 +3972,7 @@ function SlidesDeckInner({
 
                 <div
                   ref={slideBodyAreaRef}
-                  className={`relative flex-1 min-h-0 flex flex-col ${
+                  className={`relative flex-1 flex flex-col ${
                     activeBuiltinSlide?.kind === 'example' || activeEntry.kind === 'blank'
                       ? 'p-2.5'
                       : 'p-3.5'
@@ -4059,14 +4058,14 @@ function SlidesDeckInner({
                               {writeArea}
                               <div
                                 className={`col-span-4 min-h-0 relative ${
-                                  drawEnabled && toolMode !== 'laser' ? 'z-[25]' : 'z-10'
+                                  drawEnabled && (toolMode !== 'laser' || pencilOnly) ? 'z-[25]' : 'z-10'
                                 }`}
                               >
                                 <MiniScene3D
                                   customScene={ex.scene3D}
                                   hintTh={ex.displaySceneHint}
                                   compact
-                                  aboveInk={drawEnabled && toolMode !== 'laser'}
+                                  aboveInk={drawEnabled && (toolMode !== 'laser' || pencilOnly)}
                                   lang={lang}
                                   onOpenDashboard={(() => {
                                     if (!onOpenDashboardTarget || !activeBuiltinSlide) return undefined;
@@ -4165,13 +4164,13 @@ function SlidesDeckInner({
                     {activeBuiltinSlide?.embed3D && (
                       <div
                         className={`col-span-6 sticky top-0 h-[520px] ${
-                          drawEnabled && toolMode !== 'laser' ? 'z-[25]' : 'z-10'
+                          drawEnabled && (toolMode !== 'laser' || pencilOnly) ? 'z-[25]' : 'z-10'
                         }`}
                       >
                         <MiniScene3D
                           embed={activeBuiltinSlide.embed3D}
                           hintTh={activeLoc?.embedHint}
-                          aboveInk={drawEnabled && toolMode !== 'laser'}
+                          aboveInk={drawEnabled && (toolMode !== 'laser' || pencilOnly)}
                           lang={lang}
                           onOpenDashboardTarget={onOpenDashboardTarget}
                         />

@@ -969,14 +969,14 @@ export function recognizeHoldSnapShape(
     if (y > rawMaxY) rawMaxY = y;
     if (i > 0) rawPathLen += Math.hypot(x - rawPx[i - 1][0], y - rawPx[i - 1][1]);
   }
-  if (rawPathLen < 34) return null;
+  if (rawPathLen < 18) return null;
 
   const rawStart = rawPx[0];
   const rawEnd = rawPx[rawPx.length - 1];
   const rawDirectSpan = Math.hypot(rawEnd[0] - rawStart[0], rawEnd[1] - rawStart[1]);
 
   if (mode === 'line') {
-    if (rawDirectSpan < 24) return null;
+    if (rawDirectSpan < 18) return null;
     return { kind: 'line', points: [points[0], points[points.length - 1]] };
   }
 
@@ -1287,7 +1287,7 @@ export function recognizeHoldSnapShape(
   }
 
   // 3. Fallback: crisp Straight Line (allows moderate hand-drawn bow/wobble while blocking open letters like v/u)
-  if (directSpan < 24) return null;
+  if (directSpan < 18) return null;
   let maxPerpSq = 0;
   for (let i = 0; i < pxPts.length; i++) {
     const dSq = distPtToSegSq(

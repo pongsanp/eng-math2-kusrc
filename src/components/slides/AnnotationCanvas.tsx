@@ -65,10 +65,11 @@ interface AnnotationCanvasProps {
   onCopySnippets?: (copied: SlideSnippet[]) => void;
 }
 
-const LINE_SNAP_HOLD_MS = 260;
+const LINE_SNAP_HOLD_MS = 240;
 const EARLY_LIFT_CLOSED_SHAPE_PAUSE_MS = 175;
+const EARLY_LIFT_LINE_PAUSE_MS = 135;
 const LINE_SNAP_STILL_MOUSE_PX = 10;
-const LINE_SNAP_STILL_TOUCH_PEN_PX = 24;
+const LINE_SNAP_STILL_TOUCH_PEN_PX = 28;
 
 const SELECT_RECOLOR_SWATCHES = ['#0f172a', '#2563eb', '#dc2626', '#059669', '#d97706'];
 
@@ -629,18 +630,122 @@ export function AnnotationCanvas({
     };
   }, [clearLineSnapTimer, drawEnabled, drawSelectionOverlay, pencilOnly, redrawAll]);
 
-  const toNormFromClient = (
-    clientX: number,
-    clientY: number,
-    rect: DOMRect,
-    layout = getStageLayout(),
-  ): [number, number] => {
-    const x = Math.max(0, Math.min(1, (clientX - rect.left) / (rect.width || 1)));
-    const fracY = (clientY - rect.top) / (rect.height || 1);
-    const rawY = (fracY - layout.headerFrac) / layout.bodyFrac;
-    const y = Math.max(layout.minNormY, Math.min(1, rawY));
-    return [x, y];
-  };
+  const toNormFromClient = useCallback(
+    (
+      clientX: number,
+      clientY: number,
+      rect: DOMRect,
+      layout = getStageLayout(),
+    ): [number, number] => {
+      const x = Math.max(0, Math.min(1, (clientX - rect.left) / (rect.width || 1)));
+      const fracY = (clientY - rect.top) / (rect.height || 1);
+      const rawY = (fracY - layout.headerFrac) / layout.bodyFrac;
+      const y = Math.max(layout.minNormY, Math.min(1, rawY));
+      return [x, y];
+    },
+    [getStageLayout],
+  );
+
+  // In Laser + Pencil Only mode, MiniScene3D sits at z-[25] above canvasRef (z-20) so finger/mouse
+  // can freely rotate & pinch-zoom the 3D model, while this capture listener lets Apple Pencil / S Pen
+  // draw the red laser (on z-30 laserCanvasRef) right on top of the 3D scene as well.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const container = canvas?.parentElement;
+    if (!drawEnabled || toolMode !== 'laser' || !pencilOnly || !canvas || !container) return;
+
+    const onPointerDownCap = (e: PointerEvent) => {
+      if (e.pointerType !== 'pen') return;
+      if (activePointerIdRef.current !== null && activePointerIdRef.current !== e.pointerId) return;
+      lastPenAtRef.current = performance.now();
+      e.preventDefault();
+      e.stopPropagation();
+      const pt = toNormFromClient(e.clientX, e.clientY, canvas.getBoundingClientRect(), getStageLayout(canvas));
+      activePointerIdRef.current = e.pointerId;
+      activePointerTypeRef.current = 'pen';
+      laserActiveTipRef.current = { x: pt[0], y: pt[1] };
+      if (laserStyle === 'trail') {
+        const nextStroke: Array<[number, number]> = [pt];
+        laserStrokesRef.current.push(nextStroke);
+        activeLaserStrokeRef.current = nextStroke;
+        laserGroupReleasedAtRef.current = null;
+      }
+      ensureLaserLoop();
+    };
+
+    const onPointerMoveCap = (e: PointerEvent) => {
+      if (e.pointerType !== 'pen') return;
+      lastPenAtRef.current = performance.now();
+      const rect = canvas.getBoundingClientRect();
+      const layout = getStageLayout(canvas);
+      if (activePointerIdRef.current === null) {
+        const hoverPt = toNormFromClient(e.clientX, e.clientY, rect, layout);
+        laserActiveTipRef.current = { x: hoverPt[0], y: hoverPt[1] };
+        ensureLaserLoop();
+        return;
+      }
+      if (activePointerIdRef.current !== e.pointerId) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const coalesced =
+        typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [e];
+      const samples = coalesced.length > 0 ? coalesced : [e];
+      for (const sample of samples) {
+        const nextPt = toNormFromClient(sample.clientX, sample.clientY, rect, layout);
+        laserActiveTipRef.current = { x: nextPt[0], y: nextPt[1] };
+        if (laserStyle === 'trail' && activeLaserStrokeRef.current) {
+          const pts = activeLaserStrokeRef.current;
+          const prev = pts[pts.length - 1];
+          if (!prev || Math.hypot(nextPt[0] - prev[0], nextPt[1] - prev[1]) >= 0.001) {
+            pts.push(nextPt);
+          }
+        }
+      }
+      ensureLaserLoop();
+    };
+
+    const onPointerEndCap = (e: PointerEvent) => {
+      if (activePointerIdRef.current !== e.pointerId) return;
+      if (e.pointerType === 'pen') lastPenAtRef.current = performance.now();
+      e.preventDefault();
+      e.stopPropagation();
+      activePointerIdRef.current = null;
+      activePointerTypeRef.current = null;
+      laserActiveTipRef.current = null;
+      activeLaserStrokeRef.current = null;
+      if (laserStyle === 'trail' && laserStrokesRef.current.length > 0) {
+        laserGroupReleasedAtRef.current = performance.now();
+      }
+      ensureLaserLoop();
+    };
+
+    const onTouchCap = (e: TouchEvent) => {
+      const first = (e.touches?.[0] ?? e.changedTouches?.[0]) as
+        | (Touch & { touchType?: string })
+        | undefined;
+      if (
+        activePointerTypeRef.current === 'pen' ||
+        (first && isStylusTouch(first))
+      ) {
+        e.preventDefault();
+      }
+    };
+
+    container.addEventListener('pointerdown', onPointerDownCap, true);
+    container.addEventListener('pointermove', onPointerMoveCap, true);
+    container.addEventListener('pointerup', onPointerEndCap, true);
+    container.addEventListener('pointercancel', onPointerEndCap, true);
+    container.addEventListener('touchstart', onTouchCap, { capture: true, passive: false });
+    container.addEventListener('touchmove', onTouchCap, { capture: true, passive: false });
+    return () => {
+      container.removeEventListener('pointerdown', onPointerDownCap, true);
+      container.removeEventListener('pointermove', onPointerMoveCap, true);
+      container.removeEventListener('pointerup', onPointerEndCap, true);
+      container.removeEventListener('pointercancel', onPointerEndCap, true);
+      container.removeEventListener('touchstart', onTouchCap, true);
+      container.removeEventListener('touchmove', onTouchCap, true);
+    };
+  }, [drawEnabled, ensureLaserLoop, getStageLayout, laserStyle, pencilOnly, toNormFromClient, toolMode]);
 
   const selectedBBox = useMemo(() => {
     if (!drawEnabled || toolMode !== 'select') return null;
@@ -1153,14 +1258,15 @@ export function AnnotationCanvas({
     const layout = getStageLayout(canvas);
     const snapBeforeLift = lineSnapRef.current;
     const strokeBeforeLift = activeStrokeRef.current;
+    const holdElapsedMs = snapBeforeLift ? performance.now() - snapBeforeLift.holdStartedAt : 0;
     if (
       e.type === 'pointerup' &&
       snapBeforeLift &&
       !snapBeforeLift.snapped &&
       strokeBeforeLift &&
       !strokeBeforeLift.isEraser &&
-      snapShapeMode === 'smart' &&
-      performance.now() - snapBeforeLift.holdStartedAt >= EARLY_LIFT_CLOSED_SHAPE_PAUSE_MS
+      snapShapeMode !== 'off' &&
+      holdElapsedMs >= EARLY_LIFT_LINE_PAUSE_MS
     ) {
       const rect = canvas.getBoundingClientRect();
       const stageW = canvas.clientWidth || rect.width || 1280;
@@ -1172,22 +1278,25 @@ export function AnnotationCanvas({
         snapShapeMode,
         layout.minNormY,
       );
-      if (
+      const isClosedShapeReady =
         recognized &&
+        holdElapsedMs >= EARLY_LIFT_CLOSED_SHAPE_PAUSE_MS &&
         (recognized.kind === 'circle' ||
           recognized.kind === 'ellipse' ||
           recognized.kind === 'triangle' ||
-          recognized.kind === 'rect' ||
-          (recognized.kind === 'line' &&
-            Math.hypot(
-              (strokeBeforeLift.points[strokeBeforeLift.points.length - 1][0] -
-                strokeBeforeLift.points[0][0]) *
-                stageW,
-              (strokeBeforeLift.points[strokeBeforeLift.points.length - 1][1] -
-                strokeBeforeLift.points[0][1]) *
-                stageBodyH,
-            ) >= 42))
-      ) {
+          recognized.kind === 'rect');
+      const isLineReady =
+        recognized &&
+        recognized.kind === 'line' &&
+        Math.hypot(
+          (strokeBeforeLift.points[strokeBeforeLift.points.length - 1][0] -
+            strokeBeforeLift.points[0][0]) *
+            stageW,
+          (strokeBeforeLift.points[strokeBeforeLift.points.length - 1][1] -
+            strokeBeforeLift.points[0][1]) *
+            stageBodyH,
+        ) >= (snapShapeMode === 'line' ? 18 : 42);
+      if (isClosedShapeReady || isLineReady) {
         snapBeforeLift.snapped = true;
         snapBeforeLift.snappedKind = recognized.kind;
         strokeBeforeLift.points = recognized.points;
